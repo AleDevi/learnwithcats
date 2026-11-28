@@ -9,7 +9,7 @@ You describe a cat in a tiny language, watch it walk across the screen in colour
 ## What it does
 
 ```
-cat Luna
+cat Torta
   sex: female
   colors: orange, black, white
   eyes: happy
