@@ -757,3 +757,11 @@ select {
     font-size: 12px;
   }
 }
+
+.privacy summary {
+  cursor: pointer;
+}
+
+.privacy p {
+  max-width: 70ch;
+}

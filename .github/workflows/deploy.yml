@@ -15,11 +15,22 @@ name: Deploy to IONOS
 on:
   workflow_dispatch:
 
+# The workflow only reads the repository; it can't change it.
+permissions:
+  contents: read
+
+# Never two uploads at the same time.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22

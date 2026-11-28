@@ -1,0 +1,26 @@
+# Site-wide settings for Apache (IONOS). The folders api/ and data/ have
+# their own .htaccess that hides everything except what the game needs.
+
+# No folder listings.
+Options -Indexes
+
+# Files that are never for the web, even if one is uploaded by mistake.
+<FilesMatch "\.(sql|sqlite|log|bak|ini)$|^\.(?!htaccess$)">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  # The browser may load scripts, styles and data only from this site.
+  # 'unsafe-inline' for styles is needed by the coloured cats (style="..." on each cell);
+  # scripts stay strict, so injected HTML can never run code.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  # Don't guess file types; don't show the game inside other sites.
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  # Other sites don't learn which page a player came from.
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # The game uses no camera, microphone, location and so on.
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  # Once the site has been opened with https, browsers keep using https.
+  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+</IfModule>
