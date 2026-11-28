@@ -7,19 +7,32 @@
 //   POST index.php?action=report            report a cat with a bad name
 //
 // The server only stores and checks. Age, death and litters are calculated
-// from timestamps by the game itself (js/world/life.js), so no timers are needed.
+// from timestamps (js/world/life.js, api/life.php), so no timers are needed.
+//
+// Anyone can call this API without an account, so it trusts nothing it gets:
+// every value is checked against a fixed list or pattern, kittens are worked
+// out again by the server, and each internet address has a daily limit.
 
 declare(strict_types=1);
 
+// Never show PHP errors to visitors: they go to the server's error log.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 require __DIR__ . '/moderation.php';
+require __DIR__ . '/life.php';
 
 const MAX_LIVING_PER_PLAYER = 3;
-const MAX_LIVING_TOTAL = 200;
+const MAX_LIVING_TOTAL = 200;      // cats put in the square by players
+const MAX_LIVING_WITH_KITTENS = 320; // kittens are born until the square holds this many
 const MAX_ADDS_PER_DAY = 30;
 const MAX_LITTERS = 2;
-const REPORTS_TO_HIDE = 3;
+const REPORTS_TO_HIDE = 3;          // from 3 different internet addresses
 const DAY = 86400;
 const TOMB_DAYS = 30;
+// What one internet address may do in a day. A whole school class can share
+// one address, so these are generous; they stop scripts, not players.
+const IP_LIMITS = ['add' => 60, 'report' => 30, 'litter' => 300];
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -35,9 +48,18 @@ function fail(string $code, array $params = [], int $status = 400): never {
 }
 
 function config(): array {
+    static $c = null;
+    if ($c !== null) return $c;
     $file = __DIR__ . '/config.php';
     if (!is_file($file)) fail('not_configured', [], 503);
-    return require $file;
+    $c = require $file;
+    $salt = $c['salt'] ?? '';
+    // the salt keeps player ids and addresses anonymous: it must be a real secret
+    if (!is_string($salt) || strlen($salt) < 20 || str_starts_with($salt, 'CHANGE-ME')) {
+        error_log('LearnWithCats: set a long random salt in api/config.php');
+        fail('not_configured', [], 503);
+    }
+    return $c;
 }
 
 function db(): PDO {
@@ -56,7 +78,43 @@ function db(): PDO {
 }
 
 function owner_hash(string $playerId): string {
-    return hash('sha256', (config()['salt'] ?? '') . ':' . $playerId);
+    return hash('sha256', config()['salt'] . ':' . $playerId);
+}
+
+// The visitor's internet address, never stored as it is: only as a salted
+// hash. IPv6 users usually own a whole /64 block, so that block counts as one.
+function address_hash(): string {
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $bin = @inet_pton($ip);
+    if ($bin !== false && strlen($bin) === 16) $ip = bin2hex(substr($bin, 0, 8)) . '::/64';
+    return hash('sha256', config()['salt'] . ':ip:' . $ip);
+}
+
+// Counts what this address did today; fails with slow_down past the limit.
+function limit_address(string $action, int $now, int $amount = 1): void {
+    $day = intdiv($now, DAY);
+    $bucket = address_hash();
+    $q = db()->prepare('SELECT n FROM hits WHERE bucket = :b AND day = :d AND action = :a');
+    $q->execute(['b' => $bucket, 'd' => $day, 'a' => $action]);
+    $n = $q->fetchColumn();
+    if ($n === false) {
+        db()->prepare('INSERT INTO hits (bucket, day, action, n) VALUES (:b, :d, :a, :n)')
+            ->execute(['b' => $bucket, 'd' => $day, 'a' => $action, 'n' => $amount]);
+        $n = 0;
+    } else {
+        db()->prepare('UPDATE hits SET n = n + :n WHERE bucket = :b AND day = :d AND action = :a')
+            ->execute(['b' => $bucket, 'd' => $day, 'a' => $action, 'n' => $amount]);
+    }
+    if ((int) $n + $amount > IP_LIMITS[$action]) fail('slow_down', [], 429);
+}
+
+// Keeps only what the game shows: cats leave the database when they leave the
+// cemetery, and the daily counters after two days.
+function clean_up(int $now): void {
+    $gone = 'born + lifespan * ' . DAY . ' < ' . ($now - (TOMB_DAYS + 1) * DAY);
+    db()->exec("DELETE FROM reports WHERE cat IN (SELECT id FROM cats WHERE $gone)");
+    db()->exec("DELETE FROM cats WHERE $gone");
+    db()->exec('DELETE FROM hits WHERE day < ' . (intdiv($now, DAY) - 1));
 }
 
 function body(): array {
@@ -69,7 +127,9 @@ function body(): array {
 
 // ---------- validation ----------
 
-const NAME_RE = '/^[\p{L}\p{N}][\p{L}\p{N} \'-]{0,19}$/u';
+// Latin letters only (with accents): letters from other alphabets that look
+// the same could slip bad words past the filter.
+const NAME_RE = '/^[\p{Latin}0-9][\p{Latin}0-9 \'-]{0,19}$/u';
 const LOOKS = [
     'ears' => ['pointy', 'round', 'folded'],
     'eyes' => ['normal', 'happy', 'sleepy', 'surprised', 'squint'],
@@ -167,7 +227,7 @@ function new_id(): string {
 
 function insert_cat(array $cat, array $extra): array {
     $row = [
-        'id' => new_id(),
+        'id' => $extra['id'] ?? new_id(),
         'name' => $cat['name'],
         'name_key' => mb_strtolower($cat['name'], 'UTF-8'),
         'owner' => $extra['owner'],
@@ -217,24 +277,27 @@ function living_where(int $now): string {
 
 // ---------- actions ----------
 
-$action = $_GET['action'] ?? '';
+$action = is_string($_GET['action'] ?? null) ? $_GET['action'] : '';
 $now = time();
 
 try {
     if ($action === 'world' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        $me = isset($_GET['player']) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $_GET['player']) ? owner_hash($_GET['player']) : null;
+        $me = is_string($_GET['player'] ?? null) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $_GET['player']) ? owner_hash($_GET['player']) : null;
         $q = db()->query('SELECT * FROM cats WHERE hidden = 0 AND born + lifespan * ' . DAY . ' > ' . ($now - TOMB_DAYS * DAY) . ' ORDER BY born');
         reply(['now' => $now, 'cats' => array_map(fn ($r) => to_record($r, $me), $q->fetchAll())]);
     }
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('bad_request', [], 405);
     $in = body();
+    if (!isset(IP_LIMITS[$action])) fail('bad_request', [], 404);
+    clean_up($now);
 
     if ($action === 'add') {
         $player = check_player($in['player'] ?? null);
         $cats = $in['cats'] ?? null;
-        if (!is_array($cats) || count($cats) < 1 || count($cats) > MAX_LIVING_PER_PLAYER) fail('bad_request');
+        if (!is_array($cats) || !array_is_list($cats) || count($cats) < 1 || count($cats) > MAX_LIVING_PER_PLAYER) fail('bad_request');
         $cats = array_map('check_cat', $cats);
+        limit_address('add', $now, count($cats));
 
         $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE owner = :o AND mother IS NULL AND ' . living_where($now));
         $q->execute(['o' => $player['owner']]);
@@ -262,69 +325,89 @@ try {
     }
 
     if ($action === 'litter') {
+        // The browser only says which litter is due; the server checks that it
+        // really is, and works out the kittens itself (api/life.php).
+        limit_address('litter', $now);
         $key = $in['key'] ?? '';
-        if (!is_string($key) || !preg_match('/^([0-9a-f]{16}):([0-9a-f]{16}):(\d+)$/', $key, $m)) fail('bad_litter');
+        if (!is_string($key) || !preg_match('/^([0-9a-f]{16}):([0-9a-f]{16}):(\d{1,9})$/', $key, $m)) fail('bad_litter');
         [, $motherId, $fatherId, $day] = $m;
         $day = (int) $day;
         if ($day !== intdiv($now, DAY) && $day !== intdiv($now, DAY) - 1) fail('bad_litter');
-        $born = (int) ($in['born'] ?? 0);
-        if ($born < $day * DAY || $born >= ($day + 1) * DAY || $born > $now + 60) fail('bad_litter');
 
         $exists = db()->prepare('SELECT COUNT(*) FROM cats WHERE litter = :k');
         $exists->execute(['k' => $key]);
         if ((int) $exists->fetchColumn() > 0) reply(['cats' => []]); // someone else was faster
 
-        $get = db()->prepare('SELECT * FROM cats WHERE id = :id AND hidden = 0');
-        $get->execute(['id' => $motherId]);
-        $mother = $get->fetch();
-        $get->execute(['id' => $fatherId]);
-        $father = $get->fetch();
-        if (!$mother || !$father || $mother['species'] || $father['species']) fail('bad_litter');
-        foreach ([$mother, $father] as $p) {
-            if ($p['born'] + $p['lifespan'] * DAY <= $born) fail('bad_litter');
+        $q = db()->query('SELECT * FROM cats WHERE species IS NULL AND ' . living_where($now));
+        $parents = [];
+        foreach ($q->fetchAll() as $r) {
+            $part = ($now - (int) $r['born']) / ((int) $r['lifespan'] * DAY);
+            if ($part < KITTEN_PART) continue; // kittens don't have kittens
+            $data = json_decode($r['data'], true);
+            $parents[$r['id']] = $r + ['genome' => $data['genome'], 'looks' => $data['looks'] ?? []];
         }
-        $mg = json_decode($mother['data'], true)['genome'];
-        $fg = json_decode($father['data'], true)['genome'];
-        if ($mg['sex'] !== 'female' || $fg['sex'] !== 'male') fail('bad_litter');
+        $mother = $parents[$motherId] ?? null;
+        $father = $parents[$fatherId] ?? null;
+        if (!$mother || !$father || $mother['genome']['sex'] !== 'female' || $father['genome']['sex'] !== 'male') fail('bad_litter');
+
+        // the father is the living adult male with the lowest number under the chance
+        $best = null;
+        foreach ($parents as $id => $p) {
+            if ($p['genome']['sex'] !== 'male') continue;
+            $h = lwc_couple_number($motherId, (string) $id, $day);
+            if ($h < LITTER_CHANCE && ($best === null || $h < $best[1])) $best = [(string) $id, $h];
+        }
+        if ($best === null || $best[0] !== $fatherId) fail('bad_litter');
 
         $past = db()->prepare('SELECT COUNT(DISTINCT litter) FROM cats WHERE mother = :m');
         $past->execute(['m' => $motherId]);
         if ((int) $past->fetchColumn() >= MAX_LITTERS) fail('bad_litter');
 
-        $kittens = $in['kittens'] ?? null;
-        if (!is_array($kittens) || count($kittens) < 1 || count($kittens) > 3) fail('bad_litter');
+        $litter = lwc_litter($key, $mother, $father, $day);
+        if ($litter['born'] > $now) fail('bad_litter'); // later today
+
+        $q = db()->query('SELECT COUNT(*) FROM cats WHERE ' . living_where($now));
+        if ((int) $q->fetchColumn() + count($litter['kittens']) > MAX_LIVING_WITH_KITTENS) fail('world_full');
+
         $added = [];
-        foreach ($kittens as $k) {
-            $k['srcLang'] = $mother['src_lang'];
-            $k['species'] = null;
-            $kit = check_cat($k);
-            // every allele must come from a parent
-            $g = $kit['genome'];
-            foreach (['D', 'A', 'S', 'L'] as $gene) {
-                if (!in_array($g[$gene][0], array_merge($mg[$gene], $fg[$gene]), true)) fail('bad_litter');
-                if (!in_array($g[$gene][1], array_merge($mg[$gene], $fg[$gene]), true)) fail('bad_litter');
+        db()->beginTransaction();
+        try {
+            foreach ($litter['kittens'] as $i => $k) {
+                $kit = [
+                    'name' => $k['name'], 'genome' => $k['genome'], 'looks' => $k['looks'], 'adv' => [],
+                    'lifespan' => 4 + $k['genome']['L'][0] + $k['genome']['L'][1], 'species' => null, 'srcLang' => $mother['src_lang'],
+                ];
+                $row = insert_cat($kit, [
+                    // the same id for the same kitten everywhere: a second copy can't be stored
+                    'id' => substr(hash('sha256', "$key:$i"), 0, 16),
+                    'owner' => $mother['owner'], 'owner_name' => $mother['owner_name'], 'born' => $litter['born'],
+                    'mother' => $motherId, 'father' => $fatherId, 'litter' => $key,
+                ]);
+                $added[] = to_record($row, null);
             }
-            foreach ($g['O'] as $allele) {
-                if (!in_array($allele, array_merge($mg['O'], $fg['O']), true)) fail('bad_litter');
-            }
-            $row = insert_cat($kit, [
-                'owner' => $mother['owner'], 'owner_name' => $mother['owner_name'], 'born' => $born,
-                'mother' => $motherId, 'father' => $fatherId, 'litter' => $key,
-            ]);
-            $added[] = to_record($row, null);
+            db()->commit();
+        } catch (PDOException $e) {
+            db()->rollBack();
+            reply(['cats' => []]); // stored a moment ago by someone else
         }
         reply(['cats' => $added]);
     }
 
     if ($action === 'report') {
-        $player = check_player($in['player'] ?? null);
+        check_player($in['player'] ?? null);
         $id = $in['id'] ?? '';
         if (!is_string($id) || !preg_match('/^[0-9a-f]{16}$/', $id)) fail('bad_request');
+        $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE id = :c AND hidden = 0');
+        $q->execute(['c' => $id]);
+        if ((int) $q->fetchColumn() === 0) reply(['ok' => true]);
+        limit_address('report', $now);
+        // one report per cat per internet address, so one person can't hide a cat alone
+        $reporter = address_hash();
         $q = db()->prepare('SELECT COUNT(*) FROM reports WHERE cat = :c AND reporter = :r');
-        $q->execute(['c' => $id, 'r' => $player['owner']]);
+        $q->execute(['c' => $id, 'r' => $reporter]);
         if ((int) $q->fetchColumn() === 0) {
             db()->prepare('INSERT INTO reports (cat, reporter, created) VALUES (:c, :r, :t)')
-                ->execute(['c' => $id, 'r' => $player['owner'], 't' => $now]);
+                ->execute(['c' => $id, 'r' => $reporter, 't' => $now]);
             $q = db()->prepare('SELECT COUNT(*) FROM reports WHERE cat = :c');
             $q->execute(['c' => $id]);
             if ((int) $q->fetchColumn() >= REPORTS_TO_HIDE) {
@@ -335,7 +418,7 @@ try {
     }
 
     fail('bad_request', [], 404);
-} catch (PDOException $e) {
+} catch (Throwable $e) {
     error_log('LearnWithCats: ' . $e->getMessage());
     fail('server', [], 500);
 }

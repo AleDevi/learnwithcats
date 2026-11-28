@@ -757,3 +757,7 @@ select {
     font-size: 12px;
   }
 }
+
+.privacy a {
+  color: inherit;
+}

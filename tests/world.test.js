@@ -77,9 +77,18 @@ test('the name filter sees through tricks, but leaves innocent names alone', () 
   assert.ok(isBlocked(blocked, 'Stronzo'));
   assert.ok(isBlocked(blocked, 'str0nz0'));
   assert.ok(isBlocked(blocked, 'F U C K'));
-  for (const ok of ['Luna', 'Micio', 'Briciola', 'Tofu', 'Pepe', 'Zucca']) {
+  assert.ok(isBlocked(blocked, 'Fück'));
+  assert.ok(isBlocked(blocked, 'ｆｕｃｋ'));
+  assert.ok(isBlocked(blocked, 'Shït'));
+  for (const ok of ['Luna', 'Micio', 'Briciola', 'Tofu', 'Pepe', 'Zucca', 'Mïmì', 'Niccolò']) {
     assert.ok(!isBlocked(blocked, ok), ok);
   }
+});
+
+test('cat names use Latin letters only, so look-alike letters cannot hide a bad word', () => {
+  assert.equal(parse('cat Niccolò\n').cats.length, 1);
+  assert.ok(parse('cat f\u057Dck\n').errors.length > 0); // Armenian letter that looks like "u"
+  assert.ok(parse('cat \u041C\u0443\u0440\u043A\u0430\n').errors.length > 0); // Cyrillic
 });
 
 function memoryStorage() {

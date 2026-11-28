@@ -23,7 +23,8 @@ cat Luna
 - **Write in a real language.** Switch the editor to Python, JavaScript, C or C++ and you get many more options: eye colour (even odd eyes), tabby type, weight, collar, bell, bow, hat, speed, sleepiness, friendliness, and `meow("…")` for a speech bubble. Mistakes get explanations about the language itself: quotes, `True` vs `true`, semicolons, `new`, enum constants, variables used before they exist.
 - **Unlock special felines.** Press Run to count your cats. Five cats and five different advanced options in a language master it: Python unlocks the lion, JavaScript the cheetah, C the lynx, C++ the tiger. Master all four for the snow leopard. Progress is saved in your browser.
 - **Put your cats in the square.** After a Run, your cats can join a square shared by everyone who plays, drawn on three planes from far to near. Each player can have 3 living cats there. Cats live 6 to 10 real days, depending on their longevity gene: they start as small kittens, slow down when old, and then rest in the cemetery, under a tombstone with their face, name and dates. Adult couples sometimes have kittens, which inherit one copy of each gene from each parent.
-- **Kind names only.** Names of cats and players are checked against a list of swear words and racist, xenophobic and sexist terms in English and Italian (`data/blocked-words.json`), and anyone can report a name. A cat reported by 3 players disappears.
+- **Kind names only.** Names of cats and players are checked against a list of swear words and racist, xenophobic and sexist terms in English and Italian (`data/blocked-words.json`), and anyone can report a name. A cat reported from 3 different internet connections disappears. Names use Latin letters only (accents are fine), so look-alike letters from other alphabets can't hide a bad word.
+- **Safe to share.** The server trusts nothing it receives: it works out kittens by itself, limits what one internet connection can do in a day, and keeps cats only until they leave the cemetery.
 - **English or Italian.** The interface and the language keywords work in both (`cat` / `gatto`, `eyes` / `occhi`…). Switching language rewrites your program.
 
 ### The genetics
@@ -97,7 +98,7 @@ npm test
 | `js/world/moderation.js`, `data/blocked-words.json` | the name filter |
 | `api/` | the PHP API and the database schema |
 | `js/app.js` | connects everything and animates the stage |
-| `tests/` | tests for the readers, genetics, drawing, translations, mastery, life in the world and the name filter |
+| `tests/` | tests for the readers, genetics, drawing, translations, mastery, life in the world, the name filter and the PHP API (`api.test.js`, run when PHP with SQLite is installed) |
 
 ## How it was made, and the AI inside
 

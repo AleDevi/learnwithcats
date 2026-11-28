@@ -19,7 +19,9 @@ import {
 import { suggest } from '../parser.js';
 import { valueCode } from '../translate.js';
 
-const NAME_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} '-]{0,19}$/u;
+// Latin letters only (with accents), as on the server: look-alike letters from
+// other alphabets could slip bad words past the name filter.
+const NAME_PATTERN = /^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 '-]{0,19}$/u;
 export const MAX_CATS = 3;
 
 const CLASS = ['Cat', 'Gatto'];

@@ -8,6 +8,11 @@ CREATE TABLE IF NOT EXISTS cats (
 CREATE INDEX IF NOT EXISTS by_born ON cats (born);
 CREATE INDEX IF NOT EXISTS by_owner ON cats (owner);
 CREATE INDEX IF NOT EXISTS by_litter ON cats (litter);
+CREATE INDEX IF NOT EXISTS by_mother ON cats (mother);
+CREATE INDEX IF NOT EXISTS by_name ON cats (name_key);
 CREATE TABLE IF NOT EXISTS reports (
   cat TEXT NOT NULL, reporter TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (cat, reporter)
+);
+CREATE TABLE IF NOT EXISTS hits (
+  bucket TEXT NOT NULL, day INTEGER NOT NULL, action TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (bucket, day, action)
 );

@@ -550,7 +550,7 @@ async function putInWorld() {
     $('#player-name').focus();
     return;
   }
-  if (!/^[\p{L}\p{N}][\p{L}\p{N} ]{0,19}$/u.test(name)) return status(message({ code: 'bad_name', params: { name } }, lang), 'error');
+  if (!/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 '-]{0,19}$/u.test(name)) return status(message({ code: 'bad_name', params: { name } }, lang), 'error');
   if (isBlocked(blocked, name)) return status(message({ code: 'blocked_name', params: { what: 'player' } }, lang), 'error');
   player.name = name;
   store.set('lwc-player', JSON.stringify(player));
