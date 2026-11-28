@@ -758,10 +758,6 @@ select {
   }
 }
 
-.privacy summary {
-  cursor: pointer;
-}
-
-.privacy p {
-  max-width: 70ch;
+.privacy a {
+  color: inherit;
 }
