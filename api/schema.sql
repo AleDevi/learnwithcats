@@ -30,3 +30,13 @@ CREATE TABLE IF NOT EXISTS reports (
   created INT NOT NULL,
   PRIMARY KEY (cat, reporter)
 ) DEFAULT CHARSET = utf8mb4;
+
+-- Daily counters per internet address (stored only as a salted hash), so a
+-- script can't flood the square. Rows older than two days are deleted.
+CREATE TABLE IF NOT EXISTS hits (
+  bucket CHAR(64) NOT NULL,
+  day INT NOT NULL,
+  action VARCHAR(12) NOT NULL,
+  n INT NOT NULL,
+  PRIMARY KEY (bucket, day, action)
+) DEFAULT CHARSET = utf8mb4;

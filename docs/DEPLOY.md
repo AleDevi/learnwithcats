@@ -18,13 +18,13 @@ Names of menus in the IONOS control panel can change a little over time: if one 
 
 1. In **Hosting → Databases**, create a new **MySQL** database.
 2. Note the host name, database name, user name and password that IONOS shows. Keep them for yourself: they go only in `config.php` (step 3).
-3. Open the database in **phpMyAdmin**, go to the **SQL** tab, paste the whole content of [`api/schema.sql`](../api/schema.sql) and run it. It creates two tables, `cats` and `reports`.
+3. Open the database in **phpMyAdmin**, go to the **SQL** tab, paste the whole content of [`api/schema.sql`](../api/schema.sql) and run it. It creates three tables: `cats`, `reports` and `hits` (daily counters that stop scripts from flooding the square).
 
 ## 3. Write `config.php` (on your computer, never in Git)
 
 1. Make a copy of [`api/config.example.php`](../api/config.example.php) and call it `config.php`.
 2. Replace `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` with the values from step 2.
-3. Replace the salt with a long random text, for example 40 characters from a password generator. It turns player ids into anonymous codes. Don't change it later, or players lose track of their cats.
+3. Replace the salt with a long random text, for example 40 characters from a password generator (at least 20). The API refuses to start with the example salt. It turns player ids into anonymous codes. Don't change it later, or players lose track of their cats.
 4. Keep the file: you upload it in step 6.
 
 `config.php` is listed in `.gitignore`, so Git will not pick it up by mistake.
@@ -68,7 +68,31 @@ The `.htaccess` file in `api/` makes sure nobody can download it from the web.
 
 Open <https://learnwithcats.mythingsai.com/api/index.php?action=world>:
 
-- `{"error":"not_configured"}`: `config.php` is missing or in the wrong folder (step 6).
+- `{"error":"not_configured"}`: `config.php` is missing or in the wrong folder (step 6), or the salt is still the example one or too short (step 3).
 - `{"error":"server"}`: the database values in `config.php` are wrong, or `schema.sql` was not run (steps 2 and 3).
 - PHP code shown as text, or an error page: PHP is not active on the subdomain, or the version is older than 8.1 (step 1).
 - `{"now":…,"cats":[]}`: the API works. Reload the game page.
+
+## Looking after the square
+
+Anyone can play without an account, so the API protects the square by itself:
+
+- **Limits per internet address.** In one day, one address can put at most 60 cats in the square and send 30 reports. A whole school class often shares one address, so the limits are generous: they stop scripts, not players. If players see "slow down" messages while nobody is misbehaving, IONOS may be showing the same address for everyone; tell Claude and the limits can be changed in `api/index.php` (`IP_LIMITS`).
+- **Reports.** A cat is hidden when 3 different internet addresses report it. Many reports from one address count as one.
+- **Kittens.** The server works out every litter by itself, from the same rules as the game. A visitor can't invent kittens or choose their names.
+- **What is kept.** A cat leaves the database 30 days after it dies, together with its reports. Internet addresses are never stored as they are: only as codes made with the salt, and the daily counters are deleted after two days.
+
+To look at reported cats, or bring back a cat hidden by mistake, open the database in **phpMyAdmin**, **SQL** tab:
+
+```sql
+-- cats with reports, most reported first
+SELECT c.id, c.name, c.owner_name, c.hidden, COUNT(*) AS reports
+FROM cats c JOIN reports r ON r.cat = c.id
+GROUP BY c.id ORDER BY reports DESC;
+
+-- bring a cat back (put its id between the quotes) and forget its reports
+UPDATE cats SET hidden = 0 WHERE id = '';
+DELETE FROM reports WHERE cat = '';
+```
+
+If you already ran an older `schema.sql`, run the whole file again: it only adds what is missing.
