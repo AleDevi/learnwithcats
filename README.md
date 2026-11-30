@@ -4,6 +4,8 @@ Learn the ideas behind coding by writing cats.
 
 You describe a cat in a tiny language, watch it walk across the screen in coloured ASCII art, and see the same program written in Python, JavaScript, C and C++. The cats follow simplified real cat genetics, so some cats are impossible, and the error messages explain why.
 
+**Play it at <https://learnwithcats.mythingsai.com>.** Nothing to install. The rest of this page is for people who want to read the code, change it or host their own copy.
+
 > **Status:** prototype. The cat generator and the shared world work; the world is not online yet.
 
 ## What it does
@@ -63,11 +65,11 @@ The shared world needs PHP 8.1+ with PDO, and MySQL (or SQLite for a quick local
 
 All the rules of life (age, death, kittens) are computed from timestamps in `js/world/life.js`, so every browser sees the same world. The server only stores cats and checks that every request follows the rules: valid genes, kind names, 3 living cats per player, kittens whose genes really come from their parents.
 
-### Publishing on IONOS
+### Hosting your own copy
 
-The game is meant for **learnwithcats.mythingsai.com**. Step by step: [docs/DEPLOY.md](docs/DEPLOY.md).
+Any web host with PHP 8.1+ and MySQL works. Create a database and run `api/schema.sql` in it, copy `api/config.example.php` to `api/config.php` with your database values and a long random salt, then upload all the files. Keep `config.php` out of Git.
 
-`.github/workflows/deploy.yml` uploads the game over SFTP. It runs only when started by hand from the Actions tab, after the tests pass, and never deletes files on the server. It needs four repository secrets: `IONOS_SFTP_HOST`, `IONOS_SFTP_USER`, `IONOS_SFTP_PASSWORD`, `IONOS_SFTP_PATH`. Upload `api/config.php` by hand once.
+`.github/workflows/deploy.yml` is the workflow used for the official site: it uploads the game over SFTP when started by hand from the Actions tab, after the tests pass. To use it in a fork, add your own SFTP details as repository secrets (the names are listed at the top of the file).
 
 ### Tests
 
