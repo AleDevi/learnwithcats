@@ -11,7 +11,7 @@ import { PROPERTY_ORDER, ADVANCED, ADVANCED_ORDER, SPECIES_UNLOCK } from './word
 import { connect, toRecord, MAX_LIVING_PER_PLAYER } from './world/store.js';
 import { lifeOf, dueLitters } from './world/life.js';
 import { createWorldView, livingHtml, cemeteryHtml } from './world/view.js';
-import { loadBlockedWords, isBlocked } from './world/moderation.js';
+import { loadBlockedWords, nameProblem } from './world/moderation.js';
 import { loadProgress, saveProgress, record, isMastered, unlockedSpecies, CATS_NEEDED, OPTIONS_NEEDED } from './progress.js';
 
 const STAGE_WIDTH = 64;
@@ -163,7 +163,8 @@ function update() {
   const ok = [];
   for (const p of result.cats) {
     const cat = makeCat(p);
-    if (isBlocked(blocked, p.name)) cat.errors.push({ line: p.line, code: 'blocked_name', params: { what: 'name' } });
+    const problem = nameProblem(blocked, p.name);
+    if (problem) cat.errors.push({ line: p.line, code: problem, params: { what: 'name' } });
     messages.push(...cat.errors.map((e) => ({ ...e, kind: 'error' })));
     messages.push(...cat.notes.map((e) => ({ ...e, kind: 'note' })));
     if (!cat.errors.length) {
@@ -551,7 +552,8 @@ async function putInWorld() {
     return;
   }
   if (!/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 '-]{0,19}$/u.test(name)) return status(message({ code: 'bad_name', params: { name } }, lang), 'error');
-  if (isBlocked(blocked, name)) return status(message({ code: 'blocked_name', params: { what: 'player' } }, lang), 'error');
+  const problem = nameProblem(blocked, name);
+  if (problem) return status(message({ code: problem, params: { what: 'player' } }, lang), 'error');
   player.name = name;
   store.set('lwc-player', JSON.stringify(player));
   const button = $('#to-world');
