@@ -5,9 +5,13 @@
 Options -Indexes
 
 # Files that are never for the web, even if one is uploaded by mistake.
-<FilesMatch "\.(sql|sqlite|log|bak|ini)$|^\.(?!htaccess$)">
+<FilesMatch "\.(sql|sqlite|log|bak|ini)$|^\.(?!htaccess$)|^package(-lock)?\.json$">
   Require all denied
 </FilesMatch>
+
+# Folders for development only. The deploy workflow doesn't upload them; if
+# they get on the server by hand, they still can't be opened from the web.
+RedirectMatch 404 ^/(tests|scripts|node_modules|\.git|\.github)(/|$)
 
 <IfModule mod_headers.c>
   # The browser may load scripts, styles and data only from this site.

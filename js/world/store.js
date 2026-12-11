@@ -7,7 +7,7 @@
 import { makeRng } from '../rng.js';
 import { DAY, lifeOf, inherit, kittenName } from './life.js';
 import { makeCat } from '../cat.js';
-import { isBlocked } from './moderation.js';
+import { nameProblem } from './moderation.js';
 
 export const MAX_LIVING_PER_PLAYER = 3;
 
@@ -136,8 +136,12 @@ export class LocalStore {
   async add(player, incoming) {
     const now = Math.floor(Date.now() / 1000);
     const records = this.read(now);
-    if (isBlocked(this.blocked, player.name)) throw new WorldError('blocked_name', { what: 'player' });
-    for (const r of incoming) if (isBlocked(this.blocked, r.name)) throw new WorldError('blocked_name', { what: 'name' });
+    const playerProblem = nameProblem(this.blocked, player.name);
+    if (playerProblem) throw new WorldError(playerProblem, { what: 'player' });
+    for (const r of incoming) {
+      const problem = nameProblem(this.blocked, r.name);
+      if (problem) throw new WorldError(problem, { what: 'name' });
+    }
     const mine = records.filter((r) => r.owner === player.id && lifeOf(r, now).alive && !r.mother);
     if (mine.length + incoming.length > MAX_LIVING_PER_PLAYER) {
       throw new WorldError('too_many_living', { max: MAX_LIVING_PER_PLAYER, living: mine.length });

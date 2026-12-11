@@ -6,7 +6,7 @@ import { makeCat } from '../js/cat.js';
 import { makeRng } from '../js/rng.js';
 import { DAY, lifeOf, inherit, dueLitters, kittenName } from '../js/world/life.js';
 import { LocalStore, toRecord, fromRecord, WorldError } from '../js/world/store.js';
-import { normalize, isBlocked } from '../js/world/moderation.js';
+import { normalize, isBlocked, isContact, nameProblem } from '../js/world/moderation.js';
 
 const blocked = JSON.parse(readFileSync(new URL('../data/blocked-words.json', import.meta.url)));
 
@@ -85,6 +85,18 @@ test('the name filter sees through tricks, but leaves innocent names alone', () 
   }
 });
 
+test('links, email addresses, social accounts and phone numbers are not names', () => {
+  for (const bad of ['luca at gmail dot com', 'www luca com', 'wwwlucacom', 'http luca', 'Insta luca', 'luca@x.it', 'example.com', '3331234567', 'Tel 333 123 456']) {
+    assert.ok(isContact(blocked, bad), bad);
+  }
+  for (const ok of ['Luna', 'Comet', 'Dottie', 'Atom', 'Cat 2026', 'Mïmì', 'Snappy', 'Commodoro']) {
+    assert.ok(!isContact(blocked, ok), ok);
+  }
+  assert.equal(nameProblem(blocked, 'Stronzo'), 'blocked_name');
+  assert.equal(nameProblem(blocked, 'luca at gmail dot com'), 'contact_name');
+  assert.equal(nameProblem(blocked, 'Luna'), null);
+});
+
 test('cat names use Latin letters only, so look-alike letters cannot hide a bad word', () => {
   assert.equal(parse('cat Niccolò\n').cats.length, 1);
   assert.ok(parse('cat f\u057Dck\n').errors.length > 0); // Armenian letter that looks like "u"
@@ -107,6 +119,7 @@ test('the local world keeps the rules: 3 living cats, unique names, kind names',
   await assert.rejects(world.add(player, [rec('Tre'), rec('Quattro')]), (e) => e instanceof WorldError && e.code === 'too_many_living');
   await assert.rejects(world.add(player, [rec('Tofu')]), (e) => e.code === 'name_taken');
   await assert.rejects(world.add(player, [rec('Stronzo')]), (e) => e.code === 'blocked_name');
+  await assert.rejects(world.add({ ...player, name: 'www ale com' }, [rec('Sei')]), (e) => e.code === 'contact_name');
   const after = await world.list(player);
   assert.equal(after.records.filter((r) => r.mine).length, 2);
 });

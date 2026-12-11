@@ -54,7 +54,8 @@ function config(): array {
     if (!is_file($file)) fail('not_configured', [], 503);
     $c = require $file;
     $salt = $c['salt'] ?? '';
-    // the salt keeps player ids and addresses anonymous: it must be a real secret
+    // The salt turns player ids and addresses into pseudonymous codes: anyone who
+    // knows the salt could link a code back to an id or address, so it must stay secret.
     if (!is_string($salt) || strlen($salt) < 20 || str_starts_with($salt, 'CHANGE-ME')) {
         error_log('LearnWithCats: set a long random salt in api/config.php');
         fail('not_configured', [], 503);
@@ -82,7 +83,9 @@ function owner_hash(string $playerId): string {
 }
 
 // The visitor's internet address, never stored as it is: only as a salted
-// hash. IPv6 users usually own a whole /64 block, so that block counts as one.
+// hash: a pseudonymous code, not an anonymous one, because with the salt it
+// can be linked back. IPv6 users usually own a whole /64 block, so that block
+// counts as one.
 function address_hash(): string {
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     $bin = @inet_pton($ip);
@@ -150,6 +153,7 @@ const ADV = [
 function check_name($name, string $what = 'name'): string {
     if (!is_string($name) || !preg_match(NAME_RE, $name)) fail('bad_name', ['name' => is_string($name) ? $name : '']);
     if (lwc_is_blocked($name)) fail('blocked_name', ['what' => $what]);
+    if (lwc_is_contact($name)) fail('contact_name', ['what' => $what]);
     return $name;
 }
 
