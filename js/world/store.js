@@ -21,12 +21,12 @@ export class WorldError extends Error {
   }
 }
 
-async function call(action, body, query = '') {
+async function call(action, body, headers = {}) {
   let res;
   try {
-    res = await fetch(`${API}?action=${action}${query}`, {
+    res = await fetch(`${API}?action=${action}`, {
       method: body ? 'POST' : 'GET',
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -47,7 +47,9 @@ export class RemoteStore {
     this.mode = 'shared';
   }
   async list(player) {
-    const data = await call('world', null, player ? `&player=${encodeURIComponent(player.id)}` : '');
+    // The player id goes in a header, not in the address: web servers write
+    // addresses in their logs.
+    const data = await call('world', null, player ? { 'X-Player': player.id } : {});
     return { now: data.now, records: data.cats };
   }
   async add(player, records) {

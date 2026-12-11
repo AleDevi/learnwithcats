@@ -1,7 +1,8 @@
 <?php
 // LearnWithCats shared world API.
 //
-//   GET  index.php?action=world&player=ID   living cats + recent tombstones
+//   GET  index.php?action=world             living cats + recent tombstones
+//        (header X-Player: ID marks the player's own cats)
 //   POST index.php?action=add               put a player's cats in the world
 //   POST index.php?action=litter            record kittens born today
 //   POST index.php?action=report            report a cat with a bad name
@@ -286,7 +287,9 @@ $now = time();
 
 try {
     if ($action === 'world' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        $me = is_string($_GET['player'] ?? null) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $_GET['player']) ? owner_hash($_GET['player']) : null;
+        // The player id comes in a header, so it doesn't end up in the server's access log.
+        $pid = $_SERVER['HTTP_X_PLAYER'] ?? null;
+        $me = is_string($pid) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $pid) ? owner_hash($pid) : null;
         $q = db()->query('SELECT * FROM cats WHERE hidden = 0 AND born + lifespan * ' . DAY . ' > ' . ($now - TOMB_DAYS * DAY) . ' ORDER BY born');
         reply(['now' => $now, 'cats' => array_map(fn ($r) => to_record($r, $me), $q->fetchAll())]);
     }
