@@ -86,8 +86,9 @@
           <div id="square" class="square"></div>
           <div class="player-row">
             <label><span data-t="playerName"></span>
-              <input id="player-name" maxlength="20" autocomplete="nickname" />
+              <input id="player-name" maxlength="20" autocomplete="nickname" aria-describedby="real-name-warn" />
             </label>
+            <strong id="real-name-warn" class="warn" data-t="realNameWarn"></strong>
             <span id="your-count" class="hint"></span>
           </div>
           <p class="hint" data-t="nameHint"></p>

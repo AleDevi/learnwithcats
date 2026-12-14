@@ -69,7 +69,7 @@ All the rules of life (age, death, kittens) are computed from timestamps in `js/
 
 Any web host with PHP 8.1+ and MySQL works. Create a database and run `api/schema.sql` in it, copy `api/config.example.php` to `api/config.php` with your database values and a long random salt, then upload all the files. Keep `config.php` out of Git.
 
-`.github/workflows/deploy.yml` is the workflow used for the official site: it uploads the game over SFTP when started by hand from the Actions tab, after the tests pass. To use it in a fork, add your own SFTP details as repository secrets (the names are listed at the top of the file).
+`.github/workflows/deploy.yml` is the workflow used for the official site: it uploads the game over SFTP when started by hand from the Actions tab, after the tests pass. To use it in a fork, add your own SFTP details as repository secrets (the names are listed at the top of the file). The upload is `scripts/deploy-sftp.sh`: it never deletes files, writes only inside the folder of `IONOS_SFTP_PATH`, and stops if that path is empty, `/`, or doesn't end in `learnwithcats`.
 
 ### Tests
 

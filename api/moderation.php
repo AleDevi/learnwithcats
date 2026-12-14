@@ -44,11 +44,31 @@ function lwc_normalize(string $text): string {
     return trim(preg_replace('/\s+/', ' ', $t));
 }
 
-function lwc_is_blocked(string $text): bool {
+function lwc_word_list(): array {
     static $list = null;
     if ($list === null) {
         $list = json_decode(file_get_contents(__DIR__ . '/../data/blocked-words.json'), true);
     }
+    return $list;
+}
+
+// True when a name looks like a way to contact someone: a web address, an
+// email address, a social account or a phone number. Names can't hold "@",
+// "." or "/" anyway (see NAME_RE in index.php); this catches the spelled-out
+// forms, like "luca at gmail dot com" or "www luca com".
+function lwc_is_contact(string $text): bool {
+    if (preg_match('/[@:\/.]/u', $text)) return true;
+    if (preg_match_all('/[0-9]/', $text) >= 6) return true;
+    $t = lwc_strip_accents(mb_strtolower($text, 'UTF-8'));
+    $words = preg_split('/[^a-z]+/', $t, -1, PREG_SPLIT_NO_EMPTY);
+    foreach (lwc_word_list()['contact'] as $w) {
+        if (in_array($w, $words, true)) return true;
+    }
+    return str_contains(str_replace(' ', '', $t), 'www') || str_contains($t, 'http');
+}
+
+function lwc_is_blocked(string $text): bool {
+    $list = lwc_word_list();
     $norm = lwc_normalize($text);
     $joined = str_replace(' ', '', $norm);
     foreach ($list['contains'] as $w) {

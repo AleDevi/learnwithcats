@@ -761,3 +761,9 @@ select {
 .privacy a {
   color: inherit;
 }
+
+/* "Don't use your real name." next to the player name field */
+.warn {
+  color: var(--error);
+  font-size: 0.9rem;
+}

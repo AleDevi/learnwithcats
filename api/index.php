@@ -1,7 +1,8 @@
 <?php
 // LearnWithCats shared world API.
 //
-//   GET  index.php?action=world&player=ID   living cats + recent tombstones
+//   GET  index.php?action=world             living cats + recent tombstones
+//        (header X-Player: ID marks the player's own cats)
 //   POST index.php?action=add               put a player's cats in the world
 //   POST index.php?action=litter            record kittens born today
 //   POST index.php?action=report            report a cat with a bad name
@@ -54,7 +55,8 @@ function config(): array {
     if (!is_file($file)) fail('not_configured', [], 503);
     $c = require $file;
     $salt = $c['salt'] ?? '';
-    // the salt keeps player ids and addresses anonymous: it must be a real secret
+    // The salt turns player ids and addresses into pseudonymous codes: anyone who
+    // knows the salt could link a code back to an id or address, so it must stay secret.
     if (!is_string($salt) || strlen($salt) < 20 || str_starts_with($salt, 'CHANGE-ME')) {
         error_log('LearnWithCats: set a long random salt in api/config.php');
         fail('not_configured', [], 503);
@@ -82,7 +84,9 @@ function owner_hash(string $playerId): string {
 }
 
 // The visitor's internet address, never stored as it is: only as a salted
-// hash. IPv6 users usually own a whole /64 block, so that block counts as one.
+// hash: a pseudonymous code, not an anonymous one, because with the salt it
+// can be linked back. IPv6 users usually own a whole /64 block, so that block
+// counts as one.
 function address_hash(): string {
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     $bin = @inet_pton($ip);
@@ -150,6 +154,7 @@ const ADV = [
 function check_name($name, string $what = 'name'): string {
     if (!is_string($name) || !preg_match(NAME_RE, $name)) fail('bad_name', ['name' => is_string($name) ? $name : '']);
     if (lwc_is_blocked($name)) fail('blocked_name', ['what' => $what]);
+    if (lwc_is_contact($name)) fail('contact_name', ['what' => $what]);
     return $name;
 }
 
@@ -282,7 +287,9 @@ $now = time();
 
 try {
     if ($action === 'world' && $_SERVER['REQUEST_METHOD'] === 'GET') {
-        $me = is_string($_GET['player'] ?? null) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $_GET['player']) ? owner_hash($_GET['player']) : null;
+        // The player id comes in a header, so it doesn't end up in the server's access log.
+        $pid = $_SERVER['HTTP_X_PLAYER'] ?? null;
+        $me = is_string($pid) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $pid) ? owner_hash($pid) : null;
         $q = db()->query('SELECT * FROM cats WHERE hidden = 0 AND born + lifespan * ' . DAY . ' > ' . ($now - TOMB_DAYS * DAY) . ' ORDER BY born');
         reply(['now' => $now, 'cats' => array_map(fn ($r) => to_record($r, $me), $q->fetchAll())]);
     }

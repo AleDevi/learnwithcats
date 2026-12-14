@@ -6,7 +6,8 @@ return [
     'dsn' => 'mysql:host=DB_HOST;dbname=DB_NAME;charset=utf8mb4',
     'user' => 'DB_USER',
     'password' => 'DB_PASSWORD',
-    // Any long random text. It turns player ids into anonymous hashes.
+    // Any long random text, kept secret. It turns player ids and internet
+    // addresses into pseudonymous codes (whoever knows the salt can link them back).
     'salt' => 'CHANGE-ME-TO-A-LONG-RANDOM-TEXT',
 
     // For local development instead:

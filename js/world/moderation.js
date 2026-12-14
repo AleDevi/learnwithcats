@@ -27,6 +27,25 @@ export function isBlocked(list, text) {
   return list.words.some((w) => words.includes(normalize(w)));
 }
 
+// The same contact check as lwc_is_contact in api/moderation.php: web and
+// email addresses, social accounts and phone numbers are not names.
+export function isContact(list, text) {
+  const raw = String(text);
+  if (/[@:/.]/.test(raw)) return true;
+  if ((raw.match(/[0-9]/g) || []).length >= 6) return true;
+  const t = raw.toLowerCase().normalize('NFKD').replace(/\p{Mn}/gu, '');
+  const words = t.split(/[^a-z]+/).filter(Boolean);
+  if (list && list.contact.some((w) => words.includes(w))) return true;
+  return t.replace(/ /g, '').includes('www') || t.includes('http');
+}
+
+// The first problem with a name, as a message code, or null.
+export function nameProblem(list, text) {
+  if (isBlocked(list, text)) return 'blocked_name';
+  if (isContact(list, text)) return 'contact_name';
+  return null;
+}
+
 export async function loadBlockedWords() {
   try {
     const res = await fetch('data/blocked-words.json');

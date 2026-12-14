@@ -231,6 +231,30 @@ test('names in other alphabets are refused, so look-alike letters cannot hide a 
   assert.equal(accented.error, 'blocked_name');
 });
 
+test('the server refuses links, email addresses and phone numbers in names', { skip }, async () => {
+  for (const name of ['bob at gmail dot com', 'www luca com', '3331234567']) {
+    const asPlayer = await api('add', { player: player(3100, name), cats: [simpleCat('Okname')] });
+    assert.equal(asPlayer.error, 'contact_name', name);
+    const asCat = await api('add', { player: player(3101, 'Ok'), cats: [simpleCat(name)] });
+    assert.equal(asCat.error, 'contact_name', name);
+  }
+  // "@", "." and "/" never get that far: they are not allowed in names at all
+  assert.equal((await api('add', { player: player(3102, 'luca@x.it'), cats: [simpleCat('Okname')] })).error, 'bad_name');
+  // ordinary names pass (checked directly: this address used up its daily adds in an earlier test)
+  const ok = JSON.parse(php(`require 'api/moderation.php'; echo json_encode(array_map('lwc_is_contact', ['Comet', 'Dottie', 'Cat 2026', 'Mïmì']));`));
+  assert.deepEqual(ok, [false, false, false, false]);
+});
+
+test('the player id travels in a header, so it stays out of access logs', { skip }, async () => {
+  const id = player(4000).id;
+  const owner = php(`$c = require 'api/config.php'; echo hash('sha256', $c['salt'] . ':${id}');`);
+  seed([catRow('f000000000004000', 'female', Math.floor(Date.now() / 1000) - 3600, { owner })]);
+  const get = async (headers) => (await (await fetch(`${base}/api/index.php?action=world`, { headers })).json()).cats.find((c) => c.id === 'f000000000004000');
+  assert.equal((await get({ 'X-Player': id })).mine, true);
+  assert.equal((await get({})).mine, false);
+  assert.equal((await get({ 'X-Player': player(4001).id })).mine, false);
+});
+
 test('odd requests get a short JSON error, never a PHP error page', { skip }, async () => {
   assert.equal((await api('world', null, '&player[]=x')).cats !== undefined, true);
   const res = await fetch(`${base}/api/index.php?action[]=add`, { method: 'POST', body: '{"a":[[[[]]]]}' });
