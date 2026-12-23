@@ -1,6 +1,6 @@
 // Splits source code into tokens: names, strings, numbers and punctuation.
 
-const PUNCT = ['::', '=', '(', ')', '{', '}', '[', ']', ',', ';', ':', '.', '&', '-'];
+const PUNCT = ['::', '=', '(', ')', '{', '}', '[', ']', ',', ';', ':', '.', '&', '-', '!'];
 
 export class TokenError extends Error {
   constructor(line, code, params = {}) {
@@ -41,7 +41,7 @@ export function tokenize(source, lang) {
     if (lang !== 'python' && ch === '#') throw new TokenError(line, 'hash_comment', { lang });
     // strings
     if (ch === '"' || ch === "'") {
-      if (ch === "'" && (lang === 'c' || lang === 'cpp')) throw new TokenError(line, 'c_single_quotes');
+      if (ch === "'" && (lang === 'c' || lang === 'cpp' || lang === 'rust')) throw new TokenError(line, 'c_single_quotes', { lang });
       let j = i + 1;
       let text = '';
       while (j < n && source[j] !== ch && source[j] !== '\n') {

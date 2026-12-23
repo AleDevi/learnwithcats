@@ -2,7 +2,7 @@
 
 import { KEYWORDS, VALUES, ADVANCED, findKeyword, findValue, keywordWord, valueWord } from './words.js';
 
-const LANG_LABEL = { cat: 'Cat', python: 'Python', javascript: 'JavaScript', c: 'C', cpp: 'C++' };
+const LANG_LABEL = { cat: 'Cat', python: 'Python', javascript: 'JavaScript', c: 'C', cpp: 'C++', rust: 'Rust' };
 
 export const UI = {
   en: {
@@ -13,6 +13,7 @@ export const UI = {
     stage: 'Your cats',
     realCode: 'The same cats in real languages',
     codeHint: 'Lines that just changed light up. Click a line of your program to see where it went.',
+    futureLangs: 'Maybe coming soon:',
     problems: 'Messages',
     allGood: 'No problems: your cats are ready.',
     line: 'Line',
@@ -89,6 +90,7 @@ export const UI = {
     stage: 'I tuoi gatti',
     realCode: 'Gli stessi gatti nei linguaggi veri',
     codeHint: 'Le righe appena cambiate si illuminano. Clicca una riga del tuo programma per vedere dove è finita.',
+    futureLangs: 'Forse in arrivo:',
     problems: 'Messaggi',
     allGood: 'Nessun problema: i tuoi gatti sono pronti.',
     line: 'Riga',
@@ -279,12 +281,12 @@ export const MESSAGES = {
     it: () => `Curiosità: i gatti arancioni e crema mostrano sempre le strisce, anche con il gene della tinta unita.`,
   },
   only_real_languages: {
-    en: (p) => `"${ADVANCED[p.key].en.label}" is an advanced option: it only works in real languages. Pick Python, JavaScript, C or C++ above the editor.`,
-    it: (p) => `"${ADVANCED[p.key].it.label}" è un'opzione avanzata: funziona solo nei linguaggi veri. Scegli Python, JavaScript, C o C++ sopra l'editor.`,
+    en: (p) => `"${ADVANCED[p.key].en.label}" is an advanced option: it only works in real languages. Pick Python, JavaScript, C, C++ or Rust above the editor.`,
+    it: (p) => `"${ADVANCED[p.key].it.label}" è un'opzione avanzata: funziona solo nei linguaggi veri. Scegli Python, JavaScript, C, C++ o Rust sopra l'editor.`,
   },
   species_locked: {
-    en: (p) => `The ${species(p.species, 'en')} is still locked. Master ${p.langs.length > 1 ? 'all four languages' : langList(p.langs, 'en')} to unlock it.`,
-    it: (p) => `Il felino "${species(p.species, 'it')}" è ancora bloccato. Padroneggia ${p.langs.length > 1 ? 'tutti e quattro i linguaggi' : langList(p.langs, 'it')} per sbloccarlo.`,
+    en: (p) => `The ${species(p.species, 'en')} is still locked. Master ${p.langs.length > 1 ? `all of ${langList(p.langs, 'en')}` : langList(p.langs, 'en')} to unlock it.`,
+    it: (p) => `Il felino "${species(p.species, 'it')}" è ancora bloccato. Padroneggia ${p.langs.length > 1 ? `tutti questi linguaggi: ${langList(p.langs, 'it')}` : langList(p.langs, 'it')} per sbloccarlo.`,
   },
   species_coat: {
     en: (p) => `A ${species(p.species, 'en')} has its own coat, so the colours are ignored. Its genes still decide sex and lifespan.`,
@@ -299,8 +301,8 @@ export const MESSAGES = {
     it: (p) => `Qui mi aspettavo ${p.expected}, ma ho trovato ${p.found === 'the end' ? 'la fine' : p.found}.`,
   },
   missing_semicolon: {
-    en: () => `Missing ";" at the end of this line. In C and C++ every statement ends with a semicolon.`,
-    it: () => `Manca ";" alla fine di questa riga. In C e C++ ogni istruzione finisce con un punto e virgola.`,
+    en: () => `Missing ";" at the end of this line. In C, C++ and Rust every statement ends with a semicolon.`,
+    it: () => `Manca ";" alla fine di questa riga. In C, C++ e Rust ogni istruzione finisce con un punto e virgola.`,
   },
   needs_quotes: {
     en: (p) => `${p.word} needs quotes: "${p.word}". Without quotes the computer looks for a variable called ${p.word}.`,
@@ -399,8 +401,20 @@ export const MESSAGES = {
     it: (p) => `In ${LANG_LABEL[p.lang]} i commenti cominciano con //, non con #.`,
   },
   c_single_quotes: {
-    en: () => `In C and C++ text goes in double quotes "…". Single quotes are for one character only.`,
-    it: () => `In C e C++ il testo va tra virgolette doppie "…". Gli apici singoli servono per un carattere solo.`,
+    en: (p) => `In ${p.lang === 'rust' ? 'Rust' : 'C and C++'} text goes in double quotes "…". Single quotes are for one character only.`,
+    it: (p) => `In ${p.lang === 'rust' ? 'Rust' : 'C e C++'} il testo va tra virgolette doppie "…". Gli apici singoli servono per un carattere solo.`,
+  },
+  rust_needs_mut: {
+    en: (p) => `In Rust a variable can't change unless you say so. Write "let mut ${p.name}" instead of "let ${p.name}" to change its properties.`,
+    it: (p) => `In Rust una variabile non può cambiare se non lo dici tu. Scrivi "let mut ${p.name}" invece di "let ${p.name}" per cambiarne le proprietà.`,
+  },
+  rust_moved: {
+    en: (p) => `${p.name} was already given to the world, so it belongs to the world now and you can't use it here. In Rust, set properties and meow before world.add(${p.name}).`,
+    it: (p) => `${p.name} è già stato dato al mondo, quindi ora appartiene al mondo e qui non puoi più usarlo. In Rust, imposta le proprietà e fai miagolare prima di mondo.aggiungi(${p.name}).`,
+  },
+  rust_add_borrow: {
+    en: (p) => `Give the cat itself to the world, without &: world.add(${p.name}). The world keeps it.`,
+    it: (p) => `Dai al mondo il gatto stesso, senza &: mondo.aggiungi(${p.name}). Il mondo lo tiene.`,
   },
   unterminated_string: {
     en: () => `This text is missing its closing quote.`,
@@ -524,6 +538,13 @@ export const EXAMPLES = [
     only: 'cpp',
     label: { en: 'Find the bug (C++)', it: "Trova l'errore (C++)" },
     code: `Cat felix("Felix");\nfelix.colors = { Color::Black, Color::White };\nfelix.eyeColor = "green";\nworld.add(felix);\n`,
+  },
+  {
+    id: 'bug-rust',
+    lang: 'rust',
+    only: 'rust',
+    label: { en: 'Find the bug (Rust)', it: "Trova l'errore (Rust)" },
+    code: `let felix = Cat::new("Felix");\nfelix.colors = vec![Color::Black, Color::White];\nworld.add(felix);\n`,
   },
 ];
 

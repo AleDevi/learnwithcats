@@ -360,7 +360,7 @@ editor.addEventListener('scroll', () => {
 editor.addEventListener('keydown', (e) => {
   if (e.key === 'Tab') {
     e.preventDefault();
-    editor.setRangeText(srcLang === 'python' || srcLang === 'c' ? '    ' : '  ', editor.selectionStart, editor.selectionEnd, 'end');
+    editor.setRangeText(srcLang === 'python' || srcLang === 'c' || srcLang === 'rust' ? '    ' : '  ', editor.selectionStart, editor.selectionEnd, 'end');
     update();
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
