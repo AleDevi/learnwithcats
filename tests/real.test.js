@@ -19,7 +19,7 @@ test('a Python program reads into cats with advanced options and actions', () =>
   const { cats, errors, notes } = readProgram(dressed, 'python');
   assert.deepEqual(errors, []);
   assert.deepEqual(notes, []);
-  assert.equal(cats[0].name, 'Luna');
+  assert.equal(cats[0].name, 'Briciola');
   assert.equal(cats[0].adv.eye_color.value, 'odd');
   assert.equal(cats[0].adv.bell.value, true);
   assert.deepEqual(cats[0].actions.map((a) => a.text), ['hello!']);

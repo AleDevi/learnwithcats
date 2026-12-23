@@ -2,7 +2,7 @@
 // Checks names against data/blocked-words.json. The browser uses the same list.
 
 // Letters that don't split into a plain letter plus an accent.
-const LWC_LETTERS = ['ß' => 'ss', 'æ' => 'ae', 'œ' => 'oe', 'ø' => 'o', 'đ' => 'd', 'ð' => 'd', 'ł' => 'l', 'þ' => 'th', 'ı' => 'i', 'ħ' => 'h'];
+const LWC_LETTERS = ['ß' => 'ss', 'æ' => 'ae', 'œ' => 'oe', 'ø' => 'o', 'đ' => 'd', 'ð' => 'd', 'ł' => 'l', 'þ' => 'th', 'ı' => 'i', 'ħ' => 'h', 'ĸ' => 'k'];
 
 // Removes accents the same way on every server ("Fück" -> "fuck"). iconv was
 // not used, because what it does with accents depends on the server's locale.

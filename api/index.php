@@ -95,21 +95,26 @@ function address_hash(): string {
 }
 
 // Counts what this address did today; fails with slow_down past the limit.
+// The count only goes up while it stays within the limit, in one UPDATE, so
+// requests sent at the same moment can't slip past it together.
 function limit_address(string $action, int $now, int $amount = 1): void {
     $day = intdiv($now, DAY);
     $bucket = address_hash();
-    $q = db()->prepare('SELECT n FROM hits WHERE bucket = :b AND day = :d AND action = :a');
-    $q->execute(['b' => $bucket, 'd' => $day, 'a' => $action]);
-    $n = $q->fetchColumn();
-    if ($n === false) {
+    $cap = IP_LIMITS[$action];
+    if ($amount > $cap) fail('slow_down', [], 429);
+    $key = ['b' => $bucket, 'd' => $day, 'a' => $action];
+    $up = db()->prepare('UPDATE hits SET n = n + :n WHERE bucket = :b AND day = :d AND action = :a AND n + :m <= ' . $cap);
+    $up->execute($key + ['n' => $amount, 'm' => $amount]);
+    if ($up->rowCount() === 1) return;
+    try {
         db()->prepare('INSERT INTO hits (bucket, day, action, n) VALUES (:b, :d, :a, :n)')
-            ->execute(['b' => $bucket, 'd' => $day, 'a' => $action, 'n' => $amount]);
-        $n = 0;
-    } else {
-        db()->prepare('UPDATE hits SET n = n + :n WHERE bucket = :b AND day = :d AND action = :a')
-            ->execute(['b' => $bucket, 'd' => $day, 'a' => $action, 'n' => $amount]);
+            ->execute($key + ['n' => $amount]);
+        return; // first one today
+    } catch (PDOException $e) {
+        // the row exists already: either it is full, or another request made it a moment ago
     }
-    if ((int) $n + $amount > IP_LIMITS[$action]) fail('slow_down', [], 429);
+    $up->execute($key + ['n' => $amount, 'm' => $amount]);
+    if ($up->rowCount() !== 1) fail('slow_down', [], 429);
 }
 
 // Keeps only what the game shows: cats leave the database when they leave the
@@ -131,9 +136,13 @@ function body(): array {
 
 // ---------- validation ----------
 
-// Latin letters only (with accents): letters from other alphabets that look
-// the same could slip bad words past the filter.
-const NAME_RE = '/^[\p{Latin}0-9][\p{Latin}0-9 \'-]{0,19}$/u';
+// Plain Latin letters and the accented letters of European languages only.
+// Letters from other alphabets, and rare Latin ones (phonetic letters, small
+// capitals), can look like ordinary letters and slip bad words past the
+// filter. A name starts and ends with a letter or digit and has no double
+// spaces, so "Luna" and "Luna " can't be two different cats.
+const NAME_CHAR = 'A-Za-z0-9\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{FF}\x{100}-\x{17F}\x{218}-\x{21B}';
+const NAME_RE = '/^(?!.*  )[' . NAME_CHAR . '](?:[' . NAME_CHAR . ' \'-]{0,18}[' . NAME_CHAR . '])?$/u';
 const LOOKS = [
     'ears' => ['pointy', 'round', 'folded'],
     'eyes' => ['normal', 'happy', 'sleepy', 'surprised', 'squint'],
@@ -319,8 +328,14 @@ try {
         if ((int) $q->fetchColumn() + count($cats) > MAX_LIVING_TOTAL) fail('world_full');
 
         foreach ($cats as $c) {
+            $key = mb_strtolower($c['name'], 'UTF-8');
+            // a name that players hid with reports can't come straight back
+            // (it stays refused until the hidden cat leaves the database)
+            $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND hidden = 1');
+            $q->execute(['n' => $key]);
+            if ((int) $q->fetchColumn() > 0) fail('blocked_name', ['what' => 'name']);
             $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND ' . living_where($now));
-            $q->execute(['n' => mb_strtolower($c['name'], 'UTF-8')]);
+            $q->execute(['n' => $key]);
             if ((int) $q->fetchColumn() > 0) fail('name_taken', ['name' => $c['name']]);
         }
         $added = [];

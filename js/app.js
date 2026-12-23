@@ -2,6 +2,7 @@
 // code panels and mastery.
 
 import { readProgram } from './program.js';
+import { NAME_PATTERN } from './parser.js';
 import { makeCat, drawFace } from './cat.js';
 import { escapeHtml, cellsToHtml } from './html.js';
 import { placeActors, stepActors, actorsToHtml } from './motion.js';
@@ -551,7 +552,7 @@ async function putInWorld() {
     $('#player-name').focus();
     return;
   }
-  if (!/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 '-]{0,19}$/u.test(name)) return status(message({ code: 'bad_name', params: { name } }, lang), 'error');
+  if (!NAME_PATTERN.test(name)) return status(message({ code: 'bad_name', params: { name } }, lang), 'error');
   const problem = nameProblem(blocked, name);
   if (problem) return status(message({ code: problem, params: { what: 'player' } }, lang), 'error');
   player.name = name;

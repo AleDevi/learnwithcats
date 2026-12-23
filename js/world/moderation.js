@@ -3,12 +3,12 @@
 
 const SWAPS = { 4: 'a', '@': 'a', 3: 'e', 1: 'i', '!': 'i', 0: 'o', 5: 's', $: 's', 7: 't' };
 // letters that don't split into a plain letter plus an accent
-const LETTERS = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', ł: 'l', þ: 'th', ı: 'i', ħ: 'h' };
+const LETTERS = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', ł: 'l', þ: 'th', ı: 'i', ħ: 'h', ĸ: 'k' };
 
 export function normalize(text) {
   return String(text)
     .toLowerCase()
-    .replace(/[ßæœøđðłþıħ]/g, (c) => LETTERS[c])
+    .replace(/[ßæœøđðłþıħĸ]/g, (c) => LETTERS[c])
     .normalize('NFKD')
     .replace(/\p{Mn}/gu, '')
     .replace(/[4@31!05$7]/g, (c) => SWAPS[c])
