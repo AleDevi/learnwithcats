@@ -413,8 +413,8 @@ export const MESSAGES = {
     it: (p) => `${p.name} è già stato dato al mondo, quindi ora appartiene al mondo e qui non puoi più usarlo. In Rust, imposta le proprietà e fai miagolare prima di mondo.aggiungi(${p.name}).`,
   },
   rust_add_borrow: {
-    en: () => `Give the cat itself to the world, without &: world.add(luna). The world keeps it.`,
-    it: () => `Dai al mondo il gatto stesso, senza &: mondo.aggiungi(luna). Il mondo lo tiene.`,
+    en: (p) => `Give the cat itself to the world, without &: world.add(${p.name}). The world keeps it.`,
+    it: (p) => `Dai al mondo il gatto stesso, senza &: mondo.aggiungi(${p.name}). Il mondo lo tiene.`,
   },
   unterminated_string: {
     en: () => `This text is missing its closing quote.`,

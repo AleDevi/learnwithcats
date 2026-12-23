@@ -114,7 +114,7 @@ test('felines and accessories are drawn', () => {
 
 test('Rust: let mut, vec!, enums with ::, and cats that move into the world', () => {
   const ok = readProgram(
-    'let mut luna = Cat::new("Luna");\nluna.colors = vec![Color::Black, Color::White];\nluna.eye_color = EyeColor::Green;\nluna.bell = true;\nluna.meow("hi");\nworld.add(luna);\n',
+    'let mut briciola = Cat::new("Briciola");\nbriciola.colors = vec![Color::Black, Color::White];\nbriciola.eye_color = EyeColor::Green;\nbriciola.bell = true;\nbriciola.meow("hi");\nworld.add(briciola);\n',
     'rust',
   );
   assert.deepEqual(ok.errors, []);
@@ -131,8 +131,8 @@ test('Rust: let mut, vec!, enums with ::, and cats that move into the world', ()
   assert.deepEqual(code("let x = Cat::new('X');"), ['c_single_quotes']);
   // only-name cats need no mut, and meows come before adding
   const out = programIn(ok.cats, 'rust', 'en');
-  assert.match(out, /let mut luna = Cat::new\("Luna"\);/);
-  assert.ok(out.indexOf('luna.meow') < out.indexOf('world.add(luna)'));
+  assert.match(out, /let mut briciola = Cat::new\("Briciola"\);/);
+  assert.ok(out.indexOf('briciola.meow') < out.indexOf('world.add(briciola)'));
   const plain = programIn(readProgram('cat Tom\n', 'cat').cats, 'rust', 'it');
   assert.match(plain, /let tom = Gatto::new\("Tom"\);/);
 });

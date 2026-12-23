@@ -310,7 +310,7 @@ export function parseReal(source, lang) {
       return;
     }
 
-    // Rust: let mut luna = Cat::new("Luna");
+    // Rust: let mut briciola = Cat::new("Briciola");
     if (lang === 'rust' && t.type === 'ident' && t.value === 'let') {
       next();
       let mutable = false;
@@ -424,7 +424,10 @@ export function parseReal(source, lang) {
           if (!ADD.includes(member.value)) {
             throw new Stop(member.line, 'unknown_method', { name: member.value, suggestion: suggest(member.value, ADD) });
           }
-          if (lang === 'rust' && peek().value === '&') throw new Stop(line, 'rust_add_borrow');
+          if (lang === 'rust' && peek().value === '&') {
+            next();
+            throw new Stop(line, 'rust_add_borrow', { name: peek().type === 'ident' ? peek().value : 'briciola' });
+          }
           const added = catVar(expectIdent('a cat variable'));
           if (lang === 'rust' && added.added) throw new Stop(line, 'rust_moved', { name: added.varName });
           addToWorld(added, line);
