@@ -150,8 +150,8 @@ const LOOKS = [
     'tail' => ['short', 'medium', 'long'],
     'body' => ['small', 'medium', 'long'],
 ];
-const SPECIES = ['lion', 'cheetah', 'lynx', 'tiger', 'snow_leopard'];
-const LANGS = ['cat', 'python', 'javascript', 'c', 'cpp'];
+const SPECIES = ['lion', 'cheetah', 'lynx', 'tiger', 'snow_leopard', 'caracal'];
+const LANGS = ['cat', 'python', 'javascript', 'c', 'cpp', 'rust'];
 const ADV = [
     'eye_color' => ['green', 'amber', 'copper', 'blue', 'odd'],
     'tabby_type' => ['mackerel', 'spotted', 'classic'],

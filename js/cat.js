@@ -38,6 +38,7 @@ export const SPECIES_LOOK = {
   cheetah: { head: 'cat', ears: 'pointy', coat: '#e3b75e', mark: '#2a2a2a', body: 10, tail: '~=~=', fill: 'dots', speed: 5, eye: '#c98a2c' },
   lynx: { head: 'lynx', ears: 'pointy', coat: '#bfa785', mark: '#6b5a45', body: 7, tail: '~', fill: 'faint', speed: 3, eye: '#a7a33a' },
   tiger: { head: 'cat', ears: 'round', coat: '#e3782a', mark: '#1d1d1d', body: 12, tail: '~=~=~', fill: 'stripes', speed: 3, eye: '#d9a21b', muzzle: true },
+  caracal: { head: 'lynx', ears: 'pointy', coat: '#b5652e', mark: '#3a2418', body: 8, tail: '~~', fill: 'solid', speed: 4, eye: '#c9a227' },
   snow_leopard: { head: 'cat', ears: 'round', coat: '#bcc4cb', mark: '#4a535b', body: 10, tail: '~~~~~', fill: 'rosettes', speed: 3, eye: '#7fb3a8' },
 };
 

@@ -8,7 +8,7 @@ import { SPECIES_UNLOCK } from './words.js';
 
 export const CATS_NEEDED = 5;
 export const OPTIONS_NEEDED = 5;
-const LANGS = ['python', 'javascript', 'c', 'cpp'];
+const LANGS = ['python', 'javascript', 'c', 'cpp', 'rust'];
 const KEY = 'lwc-progress';
 
 export function emptyProgress() {
@@ -18,7 +18,14 @@ export function emptyProgress() {
 export function loadProgress(storage) {
   try {
     const data = JSON.parse(storage.get(KEY) || 'null');
-    if (data && LANGS.every((l) => data[l] && Array.isArray(data[l].cats))) return data;
+    if (data && typeof data === 'object') {
+      // languages added later (like Rust) start empty; the others keep their progress
+      const fresh = emptyProgress();
+      for (const l of LANGS) {
+        if (data[l] && Array.isArray(data[l].cats) && Array.isArray(data[l].options)) fresh[l] = data[l];
+      }
+      return fresh;
+    }
   } catch {
     /* broken or missing data: start again */
   }

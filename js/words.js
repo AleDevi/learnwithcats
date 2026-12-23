@@ -68,20 +68,24 @@ export const VALUES = {
     lynx: { en: 'lynx', it: 'lince', alias: [] },
     tiger: { en: 'tiger', it: 'tigre', alias: [] },
     snow_leopard: { en: 'snow leopard', it: 'leopardo delle nevi', alias: ['snowleopard', 'snow_leopard'] },
+    caracal: { en: 'caracal', it: 'caracal', alias: [] },
   },
 };
 
-// Which language unlocks which special feline. The snow leopard needs all four.
+// Which language unlocks which special feline. The snow leopard needs the
+// first four (Rust came later, so it doesn't take away a snow leopard
+// someone already has). Rust unlocks the caracal, a rust-coloured cat.
 export const SPECIES_UNLOCK = {
   lion: ['python'],
   cheetah: ['javascript'],
   lynx: ['c'],
   tiger: ['cpp'],
   snow_leopard: ['python', 'javascript', 'c', 'cpp'],
+  caracal: ['rust'],
 };
 
 // Options that only exist when you write in a real programming language.
-// `snake` names are used in Python and C, `camel` names in JavaScript and C++.
+// `snake` names are used in Python, C and Rust, `camel` names in JavaScript and C++.
 export const ADVANCED = {
   eye_color: {
     en: { snake: 'eye_color', camel: 'eyeColor', label: 'eye colour' },

@@ -1,4 +1,4 @@
-// Reads cats written in a small part of Python, JavaScript, C or C++.
+// Reads cats written in a small part of Python, JavaScript, C, C++ or Rust.
 //
 // Only the shapes the game itself writes are understood:
 //   creating a cat, setting a property, adding it to the world, calling a method.
@@ -34,6 +34,7 @@ const CONFIG = {
   javascript: { bools: { true: true, false: false }, wrongBools: ['True', 'False'], list: ['[', ']'], semicolon: false },
   c: { bools: { true: true, false: false }, wrongBools: ['True', 'False'], list: ['{', '}'], semicolon: true },
   cpp: { bools: { true: true, false: false }, wrongBools: ['True', 'False'], list: ['{', '}'], semicolon: true },
+  rust: { bools: { true: true, false: false }, wrongBools: ['True', 'False'], list: ['vec![', ']'], semicolon: true },
 };
 
 class Stop extends Error {
@@ -102,6 +103,19 @@ export function parseReal(source, lang) {
       expect(close);
       return { kind: 'list', open: t.value, items, line: t.line };
     }
+    if (lang === 'rust' && t.type === 'ident' && t.value === 'vec' && peek().value === '!') {
+      next();
+      const open = next();
+      if (open.value !== '[') throw new Stop(open.line, 'expected', { expected: 'vec![', found: show(open) });
+      const items = [];
+      while (peek().value !== ']' || peek().type === 'string') {
+        items.push(value());
+        if (peek().value === ',' && peek().type === 'punct') next();
+        else break;
+      }
+      expect(']');
+      return { kind: 'list', open: 'vec![', items, line: t.line };
+    }
     if (t.type === 'ident') {
       if (peek().value === '::') {
         next();
@@ -135,7 +149,7 @@ export function parseReal(source, lang) {
       if (node.kind !== 'ident') wrong();
       return find(node.value.toLowerCase().replace(/_/g, ' ')) || unknownValue(node, node.value, key, advanced);
     }
-    // C++
+    // C++ and Rust
     if (node.kind !== 'scoped') wrong();
     const w = node.value
       .replace(/(?!^)([A-Z])/g, ' $1')
@@ -172,7 +186,7 @@ export function parseReal(source, lang) {
     const basic = findKeyword(field);
     if (basic && basic !== 'cat') {
       if (basic === 'colors') {
-        if (node.kind !== 'list') {
+        if (node.kind !== 'list' || (lang === 'rust' && node.open !== 'vec![')) {
           throw new Stop(line, 'expected_list', { example: exampleFor('colors', false) });
         }
         const ids = [];
@@ -296,6 +310,32 @@ export function parseReal(source, lang) {
       return;
     }
 
+    // Rust: let mut luna = Cat::new("Luna");
+    if (lang === 'rust' && t.type === 'ident' && t.value === 'let') {
+      next();
+      let mutable = false;
+      if (peek().type === 'ident' && peek().value === 'mut') {
+        next();
+        mutable = true;
+      }
+      const v = expectIdent('a variable name');
+      expect('=');
+      expectClass();
+      expect('::', '::new(');
+      const n = expectIdent('new');
+      if (n.value !== 'new') throw new Stop(n.line, 'expected', { expected: 'new', found: show(n) });
+      const cat = newCat(v);
+      cat.mutable = mutable;
+      expect('(');
+      const name = next();
+      if (name.type !== 'string') throw new Stop(name.line, 'name_string');
+      setName(cat, name.value, name.line);
+      expect(')');
+      finishCat(cat);
+      endStatement(line);
+      return;
+    }
+
     // C: Cat luna = { .name = "Luna", ... };   C++: Cat luna("Luna");
     if ((lang === 'c' || lang === 'cpp') && t.type === 'ident' && CLASS.includes(t.value) && peek(1).type === 'ident') {
       next();
@@ -384,9 +424,13 @@ export function parseReal(source, lang) {
           if (!ADD.includes(member.value)) {
             throw new Stop(member.line, 'unknown_method', { name: member.value, suggestion: suggest(member.value, ADD) });
           }
-          addToWorld(catVar(expectIdent('a cat variable')), line);
+          if (lang === 'rust' && peek().value === '&') throw new Stop(line, 'rust_add_borrow');
+          const added = catVar(expectIdent('a cat variable'));
+          if (lang === 'rust' && added.added) throw new Stop(line, 'rust_moved', { name: added.varName });
+          addToWorld(added, line);
         } else {
           const cat = catVar(target);
+          if (lang === 'rust' && cat.added) throw new Stop(line, 'rust_moved', { name: cat.varName });
           if (!MEOW.includes(member.value)) {
             throw new Stop(member.line, 'unknown_method', { name: member.value, suggestion: suggest(member.value, MEOW) });
           }
@@ -397,7 +441,10 @@ export function parseReal(source, lang) {
         return;
       }
       expect('=');
-      setField(catVar(target), member, value());
+      const cat = catVar(target);
+      if (lang === 'rust' && cat.added) throw new Stop(line, 'rust_moved', { name: cat.varName });
+      if (lang === 'rust' && !cat.mutable) throw new Stop(line, 'rust_needs_mut', { name: cat.varName });
+      setField(cat, member, value());
       endStatement(line);
       return;
     }
@@ -439,6 +486,7 @@ export function parseReal(source, lang) {
     }
   }
 
+  for (const cat of cats) delete cat.mutable;
   for (const cat of cats) {
     if (!cat.added && !errors.length) notes.push({ line: cat.line, code: 'not_added', params: { name: cat.name, lang } });
   }

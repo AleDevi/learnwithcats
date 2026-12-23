@@ -1,5 +1,5 @@
-// Writes cats in any of the five languages: the cat language, Python,
-// JavaScript, C and C++. Every output line remembers which line of the
+// Writes cats in any of the six languages: the cat language, Python,
+// JavaScript, C, C++ and Rust. Every output line remembers which line of the
 // program it comes from, so the page can highlight matching lines.
 
 import { PROPERTY_ORDER, ADVANCED, ADVANCED_ORDER, keywordWord, valueWord } from './words.js';
@@ -38,6 +38,7 @@ export function valueCode(lang, key, value, ui, advanced = false) {
   if (Array.isArray(value)) {
     const items = value.map((v) => valueCode(lang, key, v, ui, advanced));
     if (lang === 'cat') return items.join(', ');
+    if (lang === 'rust') return `vec![${items.join(', ')}]`;
     return lang === 'python' || lang === 'javascript' ? `[${items.join(', ')}]` : `{ ${items.join(', ')} }`;
   }
   const type = advanced ? ADVANCED[key].type : 'enum';
@@ -47,6 +48,7 @@ export function valueCode(lang, key, value, ui, advanced = false) {
   if (lang === 'cat') return word;
   if (lang === 'python' || lang === 'javascript') return quote(word);
   if (lang === 'c') return constant(word);
+  // C++ and Rust
   return `${TYPE_NAMES[ui][key]}::${pascal(word)}`;
 }
 
@@ -135,6 +137,26 @@ function c(cats, ui) {
   return out;
 }
 
+// Rust: a variable can only change if it is declared `mut`, and once a cat
+// is given to the world it belongs to the world, so meows come before adding.
+function rust(cats, ui) {
+  const N = NAMES[ui];
+  const out = [];
+  cats.forEach((cat, i) => {
+    const v = cat.varName || variable(cat.name);
+    const fields = fieldsOf(cat);
+    if (i) out.push({ text: '', src: null });
+    out.push({ text: `// ${N.rest}`, src: null });
+    out.push({ text: `let ${fields.length ? 'mut ' : ''}${v} = ${N.Cat}::new(${quote(cat.name)});`, src: cat.line });
+    for (const f of fields) {
+      out.push({ text: `${v}.${fieldName('rust', f.key, ui, f.advanced)} = ${valueCode('rust', f.key, f.value, ui, f.advanced)};`, src: f.line });
+    }
+    for (const a of cat.actions || []) out.push({ text: `${v}.${N.meow}(${quote(a.text)});`, src: a.line });
+    if (cat.added !== false) out.push({ text: `${N.world}.${N.add}(${v});`, src: cat.addLine ?? cat.line });
+  });
+  return out;
+}
+
 function cpp(cats, ui) {
   const N = NAMES[ui];
   const out = [];
@@ -158,9 +180,10 @@ export const LANGUAGES = [
   { id: 'javascript', label: 'JavaScript', make: javascript },
   { id: 'c', label: 'C', make: c },
   { id: 'cpp', label: 'C++', make: cpp },
+  { id: 'rust', label: 'Rust', make: rust },
 ];
 
-export const REAL_LANGUAGES = ['python', 'javascript', 'c', 'cpp'];
+export const REAL_LANGUAGES = ['python', 'javascript', 'c', 'cpp', 'rust'];
 
 export function translate(cats, ui) {
   return Object.fromEntries(LANGUAGES.map((l) => [l.id, l.make(cats, ui)]));
