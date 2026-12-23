@@ -73,7 +73,7 @@ const NEIGHBOURS = [
   { name: 'Nebbia', owner: 'Sara', part: 0.3, colors: ['grey'], sex: 'female' },
   { name: 'Zucca', owner: 'Giulia', part: 0.6, colors: ['orange'], sex: 'male' },
   { name: 'Ombra', owner: 'Luca', part: 0.88, colors: ['black'], sex: 'female' },
-  { name: 'Briciola', owner: 'Marco', part: 0.4, colors: ['orange', 'black', 'white'], sex: 'female' },
+  { name: 'Nuvola', owner: 'Marco', part: 0.4, colors: ['orange', 'black', 'white'], sex: 'female' },
   { name: 'Pepe', owner: 'Sara', part: 1.3, colors: ['black', 'white'], sex: 'male' },
   { name: 'Mirtillo', owner: 'Luca', part: 1.9, colors: ['grey', 'white'], sex: 'male' },
 ];
@@ -86,20 +86,20 @@ function neighbours(now) {
     const born = Math.floor(now - s.part * cat.lifespan * DAY);
     return toRecord(cat, { id: `demo${i}${tag}`, owner: `demo-${s.owner}`, ownerName: s.owner, srcLang: 'cat', born });
   });
-  const [tofu, , , , briciola] = records;
+  const [tofu, , , , nuvola] = records;
   const rng = makeRng(`demo-kitten:${tag}`);
-  const { genome, props } = inherit(briciola, tofu, rng);
+  const { genome, props } = inherit(nuvola, tofu, rng);
   const lifespan = 4 + genome.L[0] + genome.L[1];
   records.push({
     ...toRecord({ name: kittenName(rng), lifespan, genome, traits: props }),
     id: `demok${tag}`,
-    owner: briciola.owner,
-    ownerName: briciola.ownerName,
+    owner: nuvola.owner,
+    ownerName: nuvola.ownerName,
     srcLang: 'cat',
     born: Math.floor(now - 0.08 * lifespan * DAY),
-    mother: briciola.id,
+    mother: nuvola.id,
     father: tofu.id,
-    litter: `${briciola.id}:${tofu.id}:demo`,
+    litter: `${nuvola.id}:${tofu.id}:demo`,
   });
   return records;
 }

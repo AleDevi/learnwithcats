@@ -231,6 +231,26 @@ test('names in other alphabets are refused, so look-alike letters cannot hide a 
   assert.equal(accented.error, 'blocked_name');
 });
 
+test('a name hidden by reports cannot come straight back', { skip }, async () => {
+  const now = Math.floor(Date.now() / 1000);
+  seed([catRow('f000000000000002', 'female', now - DAY, { name: 'Badname', name_key: 'badname', hidden: 1 })]);
+  php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); $p->exec('DELETE FROM hits');`);
+  const again = await api('add', { player: player(3200, 'Ok'), cats: [simpleCat('BADNAME')] });
+  assert.equal(again.error, 'blocked_name');
+  // rare Latin letters are refused too
+  assert.equal((await api('add', { player: player(3201, 'Ok'), cats: [simpleCat('f\u028Ack')] })).error, 'bad_name');
+  assert.equal((await api('add', { player: player(3202, 'Ok'), cats: [simpleCat('Luna ')] })).error, 'bad_name');
+});
+
+test('the daily limit never lets an address past its cap', { skip }, async () => {
+  seed([catRow('f000000000000003', 'male', Math.floor(Date.now() / 1000) - DAY)]);
+  php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); $p->exec('DELETE FROM hits');`);
+  const results = await Promise.all(Array.from({ length: 40 }, () => api('report', { id: 'f000000000000003', player: player(3300) })));
+  assert.equal(results.filter((r) => r.error === 'slow_down').length, 10);
+  const n = php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); echo $p->query("SELECT n FROM hits WHERE action = 'report'")->fetchColumn();`);
+  assert.equal(n, '30');
+});
+
 test('the server refuses links, email addresses and phone numbers in names', { skip }, async () => {
   for (const name of ['bob at gmail dot com', 'www luca com', '3331234567']) {
     const asPlayer = await api('add', { player: player(3100, name), cats: [simpleCat('Okname')] });

@@ -201,8 +201,8 @@ export const MESSAGES = {
     it: () => 'Qualcosa è andato storto nella piazza. Riprova tra un momento.',
   },
   missing_name: {
-    en: () => `A cat needs a name: write it after "cat", like "cat Luna".`,
-    it: () => `Un gatto ha bisogno di un nome: scrivilo dopo "gatto", per esempio "gatto Luna".`,
+    en: () => `A cat needs a name: write it after "cat", like "cat Briciola".`,
+    it: () => `Un gatto ha bisogno di un nome: scrivilo dopo "gatto", per esempio "gatto Briciola".`,
   },
   bad_name: {
     en: (p) => `"${p.name}" can't be a name. Use letters, numbers and spaces, up to 20 characters.`,
@@ -343,8 +343,8 @@ export const MESSAGES = {
     it: () => `Il nome di un gatto si dà quando nasce e non può cambiare dopo.`,
   },
   name_string: {
-    en: () => `The name is text, so it goes in double quotes: "Luna".`,
-    it: () => `Il nome è un testo, quindi va tra virgolette doppie: "Luna".`,
+    en: () => `The name is text, so it goes in double quotes: "Briciola".`,
+    it: () => `Il nome è un testo, quindi va tra virgolette doppie: "Briciola".`,
   },
   duplicate_name: {
     en: (p) => `There is already a cat called ${p.name}. Every cat needs its own name.`,
@@ -459,9 +459,9 @@ export function translateProgram(source, lang) {
 
 export const EXAMPLES = [
   {
-    id: 'luna',
-    label: { en: 'Luna, a calico', it: 'Luna, una calico' },
-    code: `cat Luna\n  sex: female\n  colors: orange, black, white\n  eyes: happy\n  tail: long\n`,
+    id: 'briciola',
+    label: { en: 'Briciola, a calico', it: 'Briciola, una calico' },
+    code: `cat Briciola\n  sex: female\n  colors: orange, black, white\n  eyes: happy\n  tail: long\n`,
   },
   {
     id: 'tiger',
@@ -487,8 +487,8 @@ export const EXAMPLES = [
     id: 'dressed',
     lang: 'python',
     real: true,
-    label: { en: 'Luna dressed up (advanced)', it: 'Luna elegante (avanzato)' },
-    code: `luna = Cat(\n    name="Luna",\n    sex="female",\n    colors=["orange", "black", "white"],\n    eye_color="odd",\n    collar="red",\n    bell=True,\n    hat=True,\n)\nworld.add(luna)\nluna.meow("hello!")\n`,
+    label: { en: 'Briciola dressed up (advanced)', it: 'Briciola elegante (avanzato)' },
+    code: `briciola = Cat(\n    name="Briciola",\n    sex="female",\n    colors=["orange", "black", "white"],\n    eye_color="odd",\n    collar="red",\n    bell=True,\n    hat=True,\n)\nworld.add(briciola)\nbriciola.meow("hello!")\n`,
   },
   {
     id: 'lazy',

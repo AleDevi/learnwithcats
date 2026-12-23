@@ -7,6 +7,7 @@ import { makeRng } from '../js/rng.js';
 import { DAY, lifeOf, inherit, dueLitters, kittenName } from '../js/world/life.js';
 import { LocalStore, toRecord, fromRecord, WorldError } from '../js/world/store.js';
 import { normalize, isBlocked, isContact, nameProblem } from '../js/world/moderation.js';
+import { cellsToHtml } from '../js/html.js';
 
 const blocked = JSON.parse(readFileSync(new URL('../data/blocked-words.json', import.meta.url)));
 
@@ -101,6 +102,28 @@ test('cat names use Latin letters only, so look-alike letters cannot hide a bad 
   assert.equal(parse('cat Niccolò\n').cats.length, 1);
   assert.ok(parse('cat f\u057Dck\n').errors.length > 0); // Armenian letter that looks like "u"
   assert.ok(parse('cat \u041C\u0443\u0440\u043A\u0430\n').errors.length > 0); // Cyrillic
+});
+
+test('rare Latin letters, end spaces and double spaces are not allowed in names', () => {
+  for (const ok of ['Mïmì', 'Ștefan', 'Ærø', "O'Malley", 'Cat 2026', 'X']) assert.equal(parse(`cat ${ok}\n`).cats.length, 1, ok);
+  // a phonetic letter and a small capital that look like "u" and "F"
+  for (const bad of ['f\u028Ack', '\uA730uck', 'Lu  na', 'Ab-']) assert.ok(parse(`cat ${bad}\n`).errors.length > 0, bad);
+});
+
+test('the word list catches common new spellings', () => {
+  for (const bad of ['Diocane', 'Dio Cane', 'Kazzo', 'Fvck', 'Phuck', 'Sexy', 'Pedo', 'Kys', 'Heil']) {
+    assert.equal(isBlocked(blocked, bad), true, bad);
+  }
+  for (const ok of ['Briciola', 'Nuvola', 'Cappuccino', 'Diodato', 'Sesamo']) assert.equal(isBlocked(blocked, ok), false, ok);
+});
+
+test('cells keep only real colours, so nothing else can reach the style attribute', () => {
+  const html = cellsToHtml([
+    { ch: 'a', fg: '#e8822a', bg: '#333' },
+    { ch: 'b', fg: 'red;background:url(x)' },
+    { ch: 'c', bg: '"><script>' },
+  ]);
+  assert.equal(html, '<span style="color:#e8822a;background:#333;">a</span>bc');
 });
 
 function memoryStorage() {

@@ -9,9 +9,12 @@
 import { KEYWORDS, VALUES, findKeyword, findValue, findAdvanced, allWords } from './words.js';
 
 export const MAX_CATS = 3;
-// Latin letters only (with accents), as on the server: look-alike letters from
-// other alphabets could slip bad words past the name filter.
-const NAME_PATTERN = /^[\p{Script=Latin}0-9][\p{Script=Latin}0-9 '-]{0,19}$/u;
+// Plain Latin letters and the accented letters of European languages only, as
+// on the server (NAME_RE in api/index.php): look-alike letters from other
+// alphabets, phonetic letters and small capitals could slip bad words past the
+// name filter. A name starts and ends with a letter or digit, without double spaces.
+const NAME_CHAR = 'A-Za-z0-9\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF\\u0100-\\u017F\\u0218-\\u021B';
+export const NAME_PATTERN = new RegExp(`^(?!.*  )[${NAME_CHAR}](?:[${NAME_CHAR} '-]{0,18}[${NAME_CHAR}])?$`, 'u');
 
 function distance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);

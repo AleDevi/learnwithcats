@@ -26,5 +26,7 @@ RedirectMatch 404 ^/(tests|scripts|node_modules|\.git|\.github)(/|$)
   # The game uses no camera, microphone, location and so on.
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   # Once the site has been opened with https, browsers keep using https.
-  Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+  # Sent on every answer: browsers ignore it over plain http, and the "HTTPS"
+  # variable is not set on pages that IONOS serves from its cache.
+  Header always set Strict-Transport-Security "max-age=31536000"
 </IfModule>
