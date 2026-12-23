@@ -69,13 +69,40 @@ export function livingHtml(living, all, now, t) {
     .map((r) => {
       const life = lifeOf(r, now);
       const parents = r.mother ? `<span>${escapeHtml(t.kittenOf(nameOf(r.mother), nameOf(r.father)))}</span>` : '';
-      const button = r.mine ? `<span class="badge">${t.yours}</span>` : `<button type="button" class="report" data-report="${escapeHtml(r.id)}">${t.report}</button>`;
+      const button = r.mine
+        ? `<span class="actions"><span class="badge">${t.yours}</span><button type="button" class="report" data-home="${escapeHtml(r.id)}">${t.takeHome}</button></span>`
+        : `<button type="button" class="report" data-report="${escapeHtml(r.id)}">${t.report}</button>`;
       return `<li class="resident${r.mine ? ' mine' : ''}">
         <pre class="face" aria-hidden="true">${face(r)}</pre>
         <div class="who">
           <strong>${escapeHtml(r.name)}</strong>
           <span>${escapeHtml(t.by(r.ownerName))}</span>
           <span>${escapeHtml(t.dayOf(life.day, r.lifespan))} · ${t[life.stage]}</span>
+          ${parents}
+        </div>
+        ${button}
+      </li>`;
+    })
+    .join('');
+}
+
+// The player's own cats at home: only they see this list. They keep growing
+// older, and the ones still alive can go back to the square.
+export function homeHtml(home, all, now, t, locale) {
+  const nameOf = (id) => all.find((r) => r.id === id)?.name || t.someone;
+  const date = (s) => new Date(s * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  return [...home]
+    .sort((a, b) => a.born - b.born)
+    .map((r) => {
+      const life = lifeOf(r, now);
+      const state = life.alive ? `${escapeHtml(t.dayOf(life.day, r.lifespan))} · ${t[life.stage]}` : escapeHtml(t.diedAtHome(date(life.died)));
+      const parents = r.mother ? `<span>${escapeHtml(t.kittenOf(nameOf(r.mother), nameOf(r.father)))}</span>` : '';
+      const button = life.alive ? `<button type="button" class="report" data-back="${escapeHtml(r.id)}">${t.bringBack}</button>` : '';
+      return `<li class="resident mine at-home">
+        <pre class="face" aria-hidden="true">${face(r)}</pre>
+        <div class="who">
+          <strong>${escapeHtml(r.name)}</strong>
+          <span>${state}</span>
           ${parents}
         </div>
         ${button}
