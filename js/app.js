@@ -11,7 +11,7 @@ import { UI, message, MESSAGES, coatName, translateProgram, EXAMPLES, exampleCod
 import { PROPERTY_ORDER, ADVANCED, ADVANCED_ORDER, SPECIES_UNLOCK } from './words.js';
 import { connect, toRecord, MAX_LIVING_PER_PLAYER } from './world/store.js';
 import { lifeOf, dueLitters } from './world/life.js';
-import { createWorldView, livingHtml, cemeteryHtml } from './world/view.js';
+import { createWorldView, livingHtml, cemeteryHtml, homeHtml } from './world/view.js';
 import { loadBlockedWords, nameProblem } from './world/moderation.js';
 import { loadProgress, saveProgress, record, isMastered, unlockedSpecies, CATS_NEEDED, OPTIONS_NEEDED } from './progress.js';
 
@@ -465,6 +465,7 @@ const reported = new Set((() => {
 
 let world = null; // the store
 let worldRecords = [];
+let homeRecords = []; // this player's cats at home
 let worldNow = Math.floor(Date.now() / 1000);
 let worldView = 'square';
 const square = createWorldView();
@@ -497,8 +498,12 @@ function renderWorldLists() {
   if (!world) return;
   const t = UI[lang];
   const { living, dead } = splitWorld();
-  $('#living').innerHTML = livingHtml(living, worldRecords, worldNow, t);
-  $('#cemetery').innerHTML = cemeteryHtml(dead, worldNow, t, lang === 'it' ? 'it-IT' : 'en-GB') || `<li class="empty">${t.emptyCemetery}</li>`;
+  const locale = lang === 'it' ? 'it-IT' : 'en-GB';
+  const all = [...worldRecords, ...homeRecords];
+  $('#living').innerHTML = livingHtml(living, all, worldNow, t);
+  $('#home').innerHTML = homeHtml(homeRecords, all, worldNow, t, locale);
+  $('#home-box').hidden = homeRecords.length === 0;
+  $('#cemetery').innerHTML = cemeteryHtml(dead, worldNow, t, locale) || `<li class="empty">${t.emptyCemetery}</li>`;
   const mine = living.filter((r) => r.mine && !r.mother).length;
   $('#your-count').textContent = t.yourCount(mine, MAX_LIVING_PER_PLAYER);
   renderSquare();
@@ -511,7 +516,7 @@ function renderSquare() {
 async function refreshWorld() {
   if (!world) return;
   try {
-    let { now, records } = await world.list(player);
+    let { now, records, home } = await world.list(player);
     // anyone's browser can bring today's kittens into the world: they are the
     // same everywhere, and the server keeps only the first copy
     const litters = dueLitters(records, now);
@@ -525,13 +530,14 @@ async function refreshWorld() {
           /* someone else was faster, or the server said no */
         }
       }
-      ({ now, records } = await world.list(player));
+      ({ now, records, home } = await world.list(player));
       for (const litter of born) {
         const mother = records.find((r) => r.id === litter.mother);
         if (mother?.mine) worldStatus(UI[lang].newKittens(mother.name, litter.kittens.map((k) => k.name).join(', ')), 'party');
       }
     }
     worldRecords = records;
+    homeRecords = home || [];
     worldNow = now;
     clockOffset = now - Date.now() / 1000;
     square.setCats(splitWorld().living, now);
@@ -586,6 +592,33 @@ async function reportCat(id) {
   renderWorldLists();
 }
 
+// Your own cats only: the server checks it again.
+async function takeHome(id) {
+  const t = UI[lang];
+  const cat = worldRecords.find((r) => r.id === id && r.mine);
+  if (!cat || !window.confirm(t.takeHomeConfirm(cat.name))) return;
+  try {
+    await world.takeHome(id, player);
+    worldStatus(t.tookHome(cat.name), 'ok');
+  } catch (err) {
+    worldStatus(worldError(err), 'error');
+  }
+  await refreshWorld();
+}
+
+async function bringBack(id) {
+  const t = UI[lang];
+  const cat = homeRecords.find((r) => r.id === id);
+  if (!cat) return;
+  try {
+    await world.bringBack(id, player);
+    worldStatus(t.broughtBack(cat.name), 'party');
+  } catch (err) {
+    worldStatus(worldError(err), 'error');
+  }
+  await refreshWorld();
+}
+
 function showWorldView(view) {
   worldView = view;
   document.querySelectorAll('.world-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
@@ -595,8 +628,13 @@ function showWorldView(view) {
 
 $('#to-world').addEventListener('click', putInWorld);
 $('#living').addEventListener('click', (e) => {
-  const id = e.target.dataset?.report;
-  if (id) reportCat(id);
+  const { report, home } = e.target.dataset || {};
+  if (report) reportCat(report);
+  if (home) takeHome(home);
+});
+$('#home').addEventListener('click', (e) => {
+  const id = e.target.dataset?.back;
+  if (id) bringBack(id);
 });
 $('.world-tabs').addEventListener('click', (e) => {
   if (e.target.dataset?.view) showWorldView(e.target.dataset.view);

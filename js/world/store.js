@@ -50,7 +50,7 @@ export class RemoteStore {
     // The player id goes in a header, not in the address: web servers write
     // addresses in their logs.
     const data = await call('world', null, player ? { 'X-Player': player.id } : {});
-    return { now: data.now, records: data.cats };
+    return { now: data.now, records: data.cats, home: data.home || [] };
   }
   async add(player, records) {
     return call('add', { player, cats: records });
@@ -60,6 +60,13 @@ export class RemoteStore {
   }
   async report(id, player) {
     return call('report', { id, player });
+  }
+  // Only the player id is sent: the server checks that the cat is theirs.
+  async takeHome(id, player) {
+    return call('home', { id, player: { id: player.id } });
+  }
+  async bringBack(id, player) {
+    return call('back', { id, player: { id: player.id } });
   }
 }
 
@@ -130,10 +137,10 @@ export class LocalStore {
   }
   async list(player) {
     const now = Math.floor(Date.now() / 1000);
-    const records = this.read(now)
+    const recent = this.read(now)
       .filter((r) => now < r.born + (r.lifespan + 30) * DAY)
       .map((r) => ({ ...r, mine: !!player && r.owner === player.id }));
-    return { now, records };
+    return { now, records: recent.filter((r) => !r.home), home: recent.filter((r) => r.home && r.mine) };
   }
   async add(player, incoming) {
     const now = Math.floor(Date.now() / 1000);
@@ -144,12 +151,13 @@ export class LocalStore {
       const problem = nameProblem(this.blocked, r.name);
       if (problem) throw new WorldError(problem, { what: 'name' });
     }
-    const mine = records.filter((r) => r.owner === player.id && lifeOf(r, now).alive && !r.mother);
+    const inSquare = records.filter((r) => !r.home && lifeOf(r, now).alive);
+    const mine = inSquare.filter((r) => r.owner === player.id && !r.mother);
     if (mine.length + incoming.length > MAX_LIVING_PER_PLAYER) {
       throw new WorldError('too_many_living', { max: MAX_LIVING_PER_PLAYER, living: mine.length });
     }
     for (const r of incoming) {
-      if (records.some((o) => o.name.toLowerCase() === r.name.toLowerCase() && lifeOf(o, now).alive)) {
+      if (inSquare.some((o) => o.name.toLowerCase() === r.name.toLowerCase())) {
         throw new WorldError('name_taken', { name: r.name });
       }
     }
@@ -190,6 +198,28 @@ export class LocalStore {
     return { cats: added };
   }
   async report() {
+    return { ok: true };
+  }
+  async takeHome(id, player) {
+    const now = Math.floor(Date.now() / 1000);
+    const records = this.read(now);
+    const cat = records.find((r) => r.id === id && r.owner === player.id && !r.home && lifeOf(r, now).alive);
+    if (!cat) throw new WorldError('cannot_take_home');
+    cat.home = true;
+    this.write(records);
+    return { ok: true };
+  }
+  async bringBack(id, player) {
+    const now = Math.floor(Date.now() / 1000);
+    const records = this.read(now);
+    const cat = records.find((r) => r.id === id && r.owner === player.id && r.home && lifeOf(r, now).alive);
+    if (!cat) throw new WorldError('cannot_bring_back');
+    const inSquare = records.filter((r) => !r.home && lifeOf(r, now).alive);
+    if (inSquare.some((o) => o.name.toLowerCase() === cat.name.toLowerCase())) throw new WorldError('name_taken', { name: cat.name });
+    const mine = inSquare.filter((r) => r.owner === player.id && !r.mother).length;
+    if (!cat.mother && mine >= MAX_LIVING_PER_PLAYER) throw new WorldError('too_many_living', { max: MAX_LIVING_PER_PLAYER, living: mine });
+    delete cat.home;
+    this.write(records);
     return { ok: true };
   }
 }

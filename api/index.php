@@ -6,6 +6,8 @@
 //   POST index.php?action=add               put a player's cats in the world
 //   POST index.php?action=litter            record kittens born today
 //   POST index.php?action=report            report a cat with a bad name
+//   POST index.php?action=home              take one of your own cats home
+//   POST index.php?action=back              bring one of your cats back to the square
 //
 // The server only stores and checks. Age, death and litters are calculated
 // from timestamps (js/world/life.js, api/life.php), so no timers are needed.
@@ -33,7 +35,12 @@ const DAY = 86400;
 const TOMB_DAYS = 30;
 // What one internet address may do in a day. A whole school class can share
 // one address, so these are generous; they stop scripts, not players.
-const IP_LIMITS = ['add' => 60, 'report' => 30, 'litter' => 300];
+const IP_LIMITS = ['add' => 60, 'report' => 30, 'litter' => 300, 'home' => 100, 'back' => 100];
+
+// The `hidden` column: where a cat is.
+const IN_SQUARE = 0;
+const HIDDEN_BY_REPORTS = 1; // only the database keeps it, until it leaves the cemetery
+const AT_HOME = 2;           // taken home by its owner: only the owner sees it
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -173,6 +180,17 @@ function check_player($p): array {
     return ['owner' => owner_hash($p['id']), 'name' => $name];
 }
 
+// Only the player id: taking a cat home or back needs no player name.
+function check_player_id($p): string {
+    if (!is_array($p) || !is_string($p['id'] ?? null) || !preg_match('/^[A-Za-z0-9-]{16,64}$/', $p['id'])) fail('bad_player');
+    return owner_hash($p['id']);
+}
+
+function check_cat_id($id): string {
+    if (!is_string($id) || !preg_match('/^[0-9a-f]{16}$/', $id)) fail('bad_request');
+    return $id;
+}
+
 function pair_of($v, array $allowed, int $n): bool {
     if (!is_array($v) || count($v) !== $n) return false;
     foreach ($v as $a) if (!in_array($a, $allowed, true)) return false;
@@ -285,8 +303,12 @@ function to_record(array $row, ?string $me): array {
 
 // Times are written into the SQL as whole numbers: SQLite would compare a
 // bound parameter as text.
+function alive_where(int $now): string {
+    return 'born + lifespan * ' . DAY . ' > ' . $now;
+}
+
 function living_where(int $now): string {
-    return 'hidden = 0 AND born + lifespan * ' . DAY . ' > ' . $now;
+    return 'hidden = ' . IN_SQUARE . ' AND ' . alive_where($now);
 }
 
 // ---------- actions ----------
@@ -299,8 +321,17 @@ try {
         // The player id comes in a header, so it doesn't end up in the server's access log.
         $pid = $_SERVER['HTTP_X_PLAYER'] ?? null;
         $me = is_string($pid) && preg_match('/^[A-Za-z0-9-]{16,64}$/', $pid) ? owner_hash($pid) : null;
-        $q = db()->query('SELECT * FROM cats WHERE hidden = 0 AND born + lifespan * ' . DAY . ' > ' . ($now - TOMB_DAYS * DAY) . ' ORDER BY born');
-        reply(['now' => $now, 'cats' => array_map(fn ($r) => to_record($r, $me), $q->fetchAll())]);
+        $recent = 'born + lifespan * ' . DAY . ' > ' . ($now - TOMB_DAYS * DAY);
+        $q = db()->query('SELECT * FROM cats WHERE hidden = ' . IN_SQUARE . " AND $recent ORDER BY born");
+        $out = ['now' => $now, 'cats' => array_map(fn ($r) => to_record($r, $me), $q->fetchAll())];
+        // cats at home are shown to their owner only
+        $home = [];
+        if ($me !== null) {
+            $q = db()->prepare('SELECT * FROM cats WHERE owner = :o AND hidden = ' . AT_HOME . " AND $recent ORDER BY born");
+            $q->execute(['o' => $me]);
+            $home = array_map(fn ($r) => to_record($r, $me), $q->fetchAll());
+        }
+        reply($out + ['home' => $home]);
     }
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('bad_request', [], 405);
@@ -331,7 +362,7 @@ try {
             $key = mb_strtolower($c['name'], 'UTF-8');
             // a name that players hid with reports can't come straight back
             // (it stays refused until the hidden cat leaves the database)
-            $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND hidden = 1');
+            $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND hidden = ' . HIDDEN_BY_REPORTS);
             $q->execute(['n' => $key]);
             if ((int) $q->fetchColumn() > 0) fail('blocked_name', ['what' => 'name']);
             $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND ' . living_where($now));
@@ -419,7 +450,7 @@ try {
         check_player($in['player'] ?? null);
         $id = $in['id'] ?? '';
         if (!is_string($id) || !preg_match('/^[0-9a-f]{16}$/', $id)) fail('bad_request');
-        $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE id = :c AND hidden = 0');
+        $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE id = :c AND hidden = ' . IN_SQUARE);
         $q->execute(['c' => $id]);
         if ((int) $q->fetchColumn() === 0) reply(['ok' => true]);
         limit_address('report', $now);
@@ -433,9 +464,60 @@ try {
             $q = db()->prepare('SELECT COUNT(*) FROM reports WHERE cat = :c');
             $q->execute(['c' => $id]);
             if ((int) $q->fetchColumn() >= REPORTS_TO_HIDE) {
-                db()->prepare('UPDATE cats SET hidden = 1 WHERE id = :c')->execute(['c' => $id]);
+                db()->prepare('UPDATE cats SET hidden = ' . HIDDEN_BY_REPORTS . ' WHERE id = :c')->execute(['c' => $id]);
             }
         }
+        reply(['ok' => true]);
+    }
+
+    if ($action === 'home') {
+        // Only the owner, only a living cat, only from the square: a cat hidden
+        // by reports stays hidden. The cat is not deleted, and it still counts
+        // in the owner's adds of the day (they count by creation time), so
+        // taking cats home can't be used to put more new cats in the square.
+        $owner = check_player_id($in['player'] ?? null);
+        $id = check_cat_id($in['id'] ?? null);
+        limit_address('home', $now);
+        $up = db()->prepare('UPDATE cats SET hidden = ' . AT_HOME . ' WHERE id = :c AND owner = :o AND ' . living_where($now));
+        $up->execute(['c' => $id, 'o' => $owner]);
+        // the same answer for "no such cat" and "not yours"
+        if ($up->rowCount() !== 1) fail('cannot_take_home', [], 404);
+        reply(['ok' => true]);
+    }
+
+    if ($action === 'back') {
+        // Coming back follows the same rules as a new cat: a kind name that no
+        // living cat has, at most 3 grown-up cats per player, room in the square.
+        $owner = check_player_id($in['player'] ?? null);
+        $id = check_cat_id($in['id'] ?? null);
+        limit_address('back', $now);
+        $q = db()->prepare('SELECT * FROM cats WHERE id = :c AND owner = :o AND hidden = ' . AT_HOME . ' AND ' . alive_where($now));
+        $q->execute(['c' => $id, 'o' => $owner]);
+        $cat = $q->fetch();
+        if (!$cat) fail('cannot_bring_back', [], 404);
+
+        // the word list may have grown while the cat was at home
+        if (lwc_is_blocked($cat['name'])) fail('blocked_name', ['what' => 'name']);
+        $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND hidden = ' . HIDDEN_BY_REPORTS);
+        $q->execute(['n' => $cat['name_key']]);
+        if ((int) $q->fetchColumn() > 0) fail('blocked_name', ['what' => 'name']);
+        $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE name_key = :n AND ' . living_where($now));
+        $q->execute(['n' => $cat['name_key']]);
+        if ((int) $q->fetchColumn() > 0) fail('name_taken', ['name' => $cat['name']]);
+
+        $kitten = $cat['mother'] !== null;
+        if (!$kitten) {
+            $q = db()->prepare('SELECT COUNT(*) FROM cats WHERE owner = :o AND mother IS NULL AND ' . living_where($now));
+            $q->execute(['o' => $owner]);
+            $living = (int) $q->fetchColumn();
+            if ($living >= MAX_LIVING_PER_PLAYER) fail('too_many_living', ['max' => MAX_LIVING_PER_PLAYER, 'living' => $living]);
+        }
+        $q = db()->query('SELECT COUNT(*) FROM cats WHERE ' . living_where($now));
+        if ((int) $q->fetchColumn() >= ($kitten ? MAX_LIVING_WITH_KITTENS : MAX_LIVING_TOTAL)) fail('world_full');
+
+        $up = db()->prepare('UPDATE cats SET hidden = ' . IN_SQUARE . ' WHERE id = :c AND hidden = ' . AT_HOME);
+        $up->execute(['c' => $id]);
+        if ($up->rowCount() !== 1) fail('cannot_bring_back', [], 404);
         reply(['ok' => true]);
     }
 

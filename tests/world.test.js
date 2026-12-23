@@ -146,3 +146,23 @@ test('the local world keeps the rules: 3 living cats, unique names, kind names',
   const after = await world.list(player);
   assert.equal(after.records.filter((r) => r.mine).length, 2);
 });
+
+test('in the local world, a player takes home only their own cats and brings them back', async () => {
+  const world = new LocalStore(memoryStorage(), blocked);
+  const player = { id: 'q'.repeat(20), name: 'Ale' };
+  const rec = (name) => recordOf(`cat ${name}\n`, { srcLang: 'cat' });
+  const { cats } = await world.add(player, [rec('Uno'), rec('Due'), rec('Tre')]);
+  const { records } = await world.list(player);
+  const neighbour = records.find((r) => !r.mine && lifeOf(r, Date.now() / 1000).alive);
+  await assert.rejects(world.takeHome(neighbour.id, player), (e) => e.code === 'cannot_take_home');
+  await world.takeHome(cats[0].id, player);
+  const after = await world.list(player);
+  assert.ok(!after.records.some((r) => r.id === cats[0].id));
+  assert.deepEqual(after.home.map((r) => r.id), [cats[0].id]);
+  assert.deepEqual((await world.list({ id: 'z'.repeat(20) })).home, []);
+  await world.add(player, [rec('Quattro')]);
+  await assert.rejects(world.bringBack(cats[0].id, player), (e) => e.code === 'too_many_living');
+  await world.takeHome(cats[1].id, player);
+  await world.bringBack(cats[0].id, player);
+  assert.ok((await world.list(player)).records.some((r) => r.id === cats[0].id));
+});

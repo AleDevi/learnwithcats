@@ -282,3 +282,74 @@ test('odd requests get a short JSON error, never a PHP error page', { skip }, as
   assert.equal((await api('add', { player: { id: ['x'] }, cats: 'x' })).error, 'bad_player');
   assert.equal((await api('litter', { key: { a: 1 } })).error, 'bad_litter');
 });
+
+test('a player can take home only their own living cats, and bring them back', { skip }, async () => {
+  php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); $p->exec('DELETE FROM hits');`);
+  const me = player(5000, 'Ale');
+  const other = player(5001, 'Bob');
+  const owner = php(`$c = require 'api/config.php'; echo hash('sha256', $c['salt'] . ':${me.id}');`);
+  const now = Math.floor(Date.now() / 1000);
+  seed([
+    catRow('a000000000005000', 'female', now - DAY, { owner, name: 'Homecat', name_key: 'homecat' }),
+    catRow('a000000000005001', 'male', now - 20 * DAY, { owner }), // dead
+    catRow('a000000000005002', 'male', now - DAY, { owner, hidden: 1 }), // hidden by reports
+  ]);
+  const world = async (who) => (await (await fetch(`${base}/api/index.php?action=world`, { headers: who ? { 'X-Player': who.id } : {} })).json());
+
+  // someone else's cat, a dead cat, a reported cat: no
+  assert.equal((await api('home', { id: 'a000000000005000', player: other })).error, 'cannot_take_home');
+  assert.equal((await api('home', { id: 'a000000000005001', player: me })).error, 'cannot_take_home');
+  assert.equal((await api('home', { id: 'a000000000005002', player: me })).error, 'cannot_take_home');
+  assert.equal((await api('home', { id: 'nothex', player: me })).error, 'bad_request');
+  assert.equal((await api('home', { id: 'a000000000005000', player: { id: 'x' } })).error, 'bad_player');
+
+  assert.equal((await api('home', { id: 'a000000000005000', player: me })).ok, true);
+  // gone from the square for everyone, in the home list of its owner only
+  assert.ok(!(await world(other)).cats.some((c) => c.id === 'a000000000005000'));
+  assert.deepEqual((await world(other)).home, []);
+  assert.deepEqual((await world()).home, []);
+  const mine = await world(me);
+  assert.ok(!mine.cats.some((c) => c.id === 'a000000000005000'));
+  assert.deepEqual(mine.home.map((c) => c.id), ['a000000000005000']);
+  assert.equal(mine.home[0].mine, true);
+  // a cat at home can't be reported
+  await api('report', { id: 'a000000000005000', player: other });
+  const reports = php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); echo $p->query("SELECT COUNT(*) FROM reports WHERE cat = 'a000000000005000'")->fetchColumn();`);
+  assert.equal(reports, '0');
+
+  // only its owner brings it back
+  assert.equal((await api('back', { id: 'a000000000005000', player: other })).error, 'cannot_bring_back');
+  // a reported cat can never come back this way
+  assert.equal((await api('back', { id: 'a000000000005002', player: me })).error, 'cannot_bring_back');
+  assert.equal((await api('back', { id: 'a000000000005000', player: me })).ok, true);
+  assert.ok((await world(other)).cats.some((c) => c.id === 'a000000000005000'));
+  assert.equal((await api('back', { id: 'a000000000005000', player: me })).error, 'cannot_bring_back');
+});
+
+test('taking cats home frees a place in the square, but not more new cats a day', { skip }, async () => {
+  php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); $p->exec('DELETE FROM hits');`);
+  const me = player(5100, 'Ale');
+  const first = await api('add', { player: me, cats: [simpleCat('Home One'), simpleCat('Home Two'), simpleCat('Home Three')] });
+  assert.equal(first.cats.length, 3);
+  assert.equal((await api('add', { player: me, cats: [simpleCat('Home Four')] })).error, 'too_many_living');
+  assert.equal((await api('home', { id: first.cats[0].id, player: me })).ok, true);
+  const fourth = await api('add', { player: me, cats: [simpleCat('Home Four')] });
+  assert.equal(fourth.cats.length, 1);
+  // the square is full again for this player: the cat at home must wait
+  const back = await api('back', { id: first.cats[0].id, player: me });
+  assert.equal(back.error, 'too_many_living');
+  // a cat at home still counts among the day's new cats
+  const created = php(`$p = new PDO('sqlite:' . getcwd() . '/world.sqlite'); echo $p->query("SELECT COUNT(*) FROM cats WHERE name_key LIKE 'home %'")->fetchColumn();`);
+  assert.equal(created, '4');
+  // while it was at home someone else took its name: it waits for the name to be free
+  const owner = php(`$c = require 'api/config.php'; echo hash('sha256', $c['salt'] . ':${me.id}');`);
+  const now = Math.floor(Date.now() / 1000);
+  seed([
+    catRow('a000000000005100', 'female', now - DAY, { owner, name: 'Twin', name_key: 'twin', hidden: 2 }),
+    catRow('a000000000005101', 'female', now - DAY, { name: 'TWIN', name_key: 'twin' }),
+    catRow('a000000000005102', 'female', now - DAY, { owner, name: 'Kit', name_key: 'kit', hidden: 2, mother: 'a000000000005101', father: 'b000000000005101' }),
+  ]);
+  assert.equal((await api('back', { id: 'a000000000005100', player: me })).error, 'name_taken');
+  // kittens don't count among the 3, so a kitten can come back
+  assert.equal((await api('back', { id: 'a000000000005102', player: me })).ok, true);
+});
