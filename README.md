@@ -6,7 +6,15 @@ You describe a cat in a tiny language, watch it walk across the screen in colour
 
 **Play it at <https://learnwithcats.mythingsai.com>.** Nothing to install. The rest of this page is for people who want to read the code, change it or host their own copy.
 
-> **Status:** prototype. The cat generator and the shared world work; the world is not online yet.
+> **Status:** online since December 2026. The cat generator and the shared square both work at the address above.
+
+| The shared square | The same cat in Rust |
+| --- | --- |
+| ![The shared square: cats on three planes and the list of living cats](docs/screenshots/square.png) | ![The Rust panel showing the cat Briciola](docs/screenshots/rust-panel.png) |
+| **A genetics error (Italian interface)** | **The cemetery** |
+| ![A male cat can't be orange and black: the error explains the X chromosome](docs/screenshots/genetics-error-it.png) | ![Tombstones with face, name and dates](docs/screenshots/cemetery.png) |
+
+Screenshots were taken in preview mode, where the other players are pretend neighbours.
 
 ## What it does
 

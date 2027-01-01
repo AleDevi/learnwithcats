@@ -42,7 +42,7 @@ set net:max-retries 2
 set sftp:auto-confirm yes
 cd "$DEST"
 mirror --reverse --verbose --no-perms --only-newer --no-symlinks \
-  --exclude-glob .git/ --exclude-glob .github/ --exclude-glob tests/ --exclude-glob scripts/ \
+  --exclude-glob .git/ --exclude-glob .github/ --exclude-glob tests/ --exclude-glob scripts/ --exclude-glob docs/ \
   --exclude-glob node_modules/ --exclude-glob '*.sqlite' --exclude-glob '*.sql' \
   --exclude-glob .gitignore --exclude-glob 'package*.json' --exclude api/config.php \
   ./ ./
